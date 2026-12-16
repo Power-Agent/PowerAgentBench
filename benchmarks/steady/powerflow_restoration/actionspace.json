@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "task_id": "steady_powerflow_restoration_reactive_deficit_v1",
+  "name": "RestoreBench: restore AC power-flow convergence with reactive-control maneuvers",
+  "objective": "Bring a non-convergent snapshot to a converged AC power-flow state that satisfies generator P/Q limits, external-grid P/Q bounds and connectivity, within the maneuver budget.",
+  "datasets": {
+    "ieee118": {
+      "version": "ieee118-reactive-deficit-v1",
+      "scenarios": 46,
+      "path": "dataset/ieee118"
+    },
+    "pegase89": {
+      "version": "pegase89-reactive-deficit-v1",
+      "scenarios": 46,
+      "path": "dataset/pegase89"
+    }
+  },
+  "simulator": {
+    "tool": "pandapower",
+    "solver_settings": {
+      "init": "dc",
+      "max_iteration": 30
+    }
+  },
+  "public_inputs": [
+    "Scenario Card (dataset/<grid>/llm/S####.md): topology, network state, operating limits, available actions",
+    "Solver-grounded Q-V diagnostics and feedback after every maneuver",
+    "Physics tools, in the tool-using agent configurations"
+  ],
+  "hidden": [
+    "dataset/<grid>/private/witnesses.json: a known resolving maneuver sequence per scenario",
+    "dataset/<grid>/private/labels.json: curation labels"
+  ],
+  "actions": [
+    {
+      "id": "GEN_V_SETPOINT",
+      "type": "maneuver",
+      "description": "Move a generator's voltage setpoint.",
+      "fields": {
+        "gen_id": "integer",
+        "new_vm_pu": {
+          "min_value": 0.95,
+          "max_value": 1.05,
+          "unit": "pu"
+        }
+      }
+    },
+    {
+      "id": "SHUNT_STEP",
+      "type": "maneuver",
+      "description": "Switch a shunt between step 0 and step 1.",
+      "fields": {
+        "shunt_id": "integer",
+        "new_step": {
+          "allowed_values": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "TAP_ADJUSTMENT",
+      "type": "maneuver",
+      "description": "Move a transformer tap by one position per maneuver.",
+      "fields": {
+        "trafo_id": "integer",
+        "new_tap_pos": {
+          "min_value": -2,
+          "max_value": 2
+        }
+      }
+    }
+  ],
+  "schema_source": "restorebench/schemas/actions.py is the authoritative definition; this file summarizes it.",
+  "out_of_scope": [
+    "Active-power redispatch",
+    "Topology switching",
+    "Load control",
+    "Component insertion"
+  ]
+}

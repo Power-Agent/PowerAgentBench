@@ -1,0 +1,11 @@
+{
+  "task_id": "dynamic_fault_severity_prediction_case39",
+  "dataset": {
+    "training_scenarios": 584,
+    "test_scenarios": 146,
+    "split_file": "memory_split.txt"
+  },
+  "do_nothing": null,
+  "reference_methods": [],
+  "note": "No reference scores are published for this benchmark yet. A natural floor to add is a constant predictor (the mean training severity) and a nearest-duration predictor at the same location, both scored with evaluate_predictions over the test split."
+}

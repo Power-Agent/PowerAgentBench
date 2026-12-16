@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "id": "dynamic/fault_severity_prediction",
+  "task_id": "dynamic_fault_severity_prediction_case39",
+  "title": "Transient-Stability Fault Severity Prediction (IEEE 39-bus)",
+  "category": "dynamic",
+  "summary": "Predict the severity of an unseen short-circuit fault from a memory of simulated faults, commit the prediction, then score it against a ground-truth RMS simulation.",
+  "tags": [
+    "transient-stability",
+    "prediction",
+    "retrieval",
+    "mcp",
+    "short-circuit"
+  ],
+  "cases": [
+    "case39 (New England, PowerFactory project)"
+  ],
+  "simulator": {
+    "name": "DIgSILENT PowerFactory (RMS simulation)",
+    "open_source": false
+  },
+  "licensed_software": [
+    "DIgSILENT PowerFactory (only for running new ground-truth simulations)"
+  ],
+  "interface": "mcp-server",
+  "scoring": {
+    "primary_metric": "severity_score_abs_error",
+    "direction": "minimize",
+    "secondary_metrics": [
+      "severity_score_rel_error_pct",
+      "stable_correct",
+      "vmin_aft_abs_error_pu",
+      "vmax_aft_abs_error_pu",
+      "bus_vmin_correct",
+      "bus_vmax_correct"
+    ],
+    "ranking_rule": "Lower absolute error between the predicted and the simulated severity score is better. A trial counts only if the prediction was saved before the ground truth was produced.",
+    "evaluator": "MCP tool evaluate_predictions(csv_path, scenario_path) in kpi_mcp_server.py"
+  },
+  "environment": {
+    "python": ">=3.11",
+    "file": "requirements.txt",
+    "install": "python -m pip install -r requirements.txt"
+  },
+  "tests": {
+    "python": [
+      "3.11",
+      "3.12"
+    ],
+    "install": "python -m pip install numpy pandas pytest",
+    "command": "python -m pytest -q test_spatial_temporal_risk.py",
+    "note": "Covers the spatial-temporal risk diagnostics. KPI extraction, the MCP server and the PowerFactory driver have no offline tests yet."
+  },
+  "maintainers": [
+    "Burhan Abdullah",
+    "Andrea-Pomarico"
+  ],
+  "formerly": "Dynamic Level 2 (benchmarks/dynamic/level2)"
+}

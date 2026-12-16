@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "task_id": "steady_n2_contingency_search_case39",
+  "cost_unit": "validation_calls",
+  "ranking_rule": "Cost does not enter the primary metric. Validation budget use and redispatch action_cost are reported next to the recall metrics.",
+  "costs": {
+    "validate": {
+      "cost_per_new_unique_contingency": 1,
+      "rationale": "Exact validation is the scarce resource. Duplicate requests are counted in duplicate_validation_requests and do not consume budget."
+    },
+    "case_summary": {
+      "cost_per_call": 0,
+      "rationale": "Public information."
+    },
+    "rank_base_loading": {
+      "cost_per_call": 0,
+      "rationale": "Approximate public screen; consumes an LLM turn only."
+    },
+    "rank_lodf": {
+      "cost_per_call": 0,
+      "rationale": "Approximate public screen; consumes an LLM turn only."
+    },
+    "redispatch": {
+      "cost_per_call": 0,
+      "action_cost": "sum(|delta P_gen| * gen_cost) / 100, reported as action_cost",
+      "rationale": "Mitigation is optional and its redispatch cost is reported separately."
+    },
+    "submit": {
+      "cost_per_call": 0,
+      "rationale": "Ends the episode."
+    }
+  },
+  "budget": {
+    "validation_budget": 80,
+    "report_k": 20,
+    "max_turns": 12,
+    "note": "Defaults used for the reference runs; all three are runner flags (--budget, --report-k, --max-turns). The budget is enforced by the tool environment. If the agent never calls submit, the runner auto-finalizes from the validated set and records auto_finalized."
+  }
+}

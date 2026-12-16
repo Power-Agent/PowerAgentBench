@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "<category>/<benchmark_name>",
+  "task_id": "<category>_<benchmark_name>_<case>",
+  "title": "<Benchmark title>",
+  "category": "<steady or dynamic>",
+  "summary": "<One sentence saying what the agent has to do.>",
+  "tags": [],
+  "cases": [],
+  "simulator": {"name": "<simulator>", "open_source": true},
+  "licensed_software": [],
+  "interface": "<solution-file | tool-loop | mcp-server | harness>",
+  "scoring": {
+    "primary_metric": "<metric name>",
+    "direction": "<minimize or maximize>",
+    "secondary_metrics": [],
+    "ranking_rule": "<How submissions are ranked.>",
+    "evaluator": "<command or tool that computes the score>"
+  },
+  "environment": {
+    "python": ">=3.10",
+    "file": "pyproject.toml",
+    "install": "python -m pip install -e .[dev]"
+  },
+  "tests": {
+    "python": ["3.11"],
+    "install": "python -m pip install -e .[dev]",
+    "command": "python -m pytest -q"
+  },
+  "maintainers": []
+}

@@ -1,0 +1,8 @@
+{
+  "task_id": "<category>_<benchmark_name>_<case>",
+  "generated_by": "<command and settings that produced these numbers>",
+  "do_nothing": {
+    "<primary_metric>": null
+  },
+  "reference_methods": []
+}

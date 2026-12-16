@@ -67,3 +67,6 @@ venv.bak/
 **/.mplconfig/
 
 results/*
+
+# Local secrets and endpoints (commit a .env.example instead)
+.env

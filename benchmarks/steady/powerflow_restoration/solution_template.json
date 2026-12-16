@@ -1,0 +1,10 @@
+{
+  "scenario_id": "S0008",
+  "maneuvers": [
+    {
+      "type": "GEN_V_SETPOINT",
+      "gen_id": 33,
+      "new_vm_pu": 0.96
+    }
+  ]
+}

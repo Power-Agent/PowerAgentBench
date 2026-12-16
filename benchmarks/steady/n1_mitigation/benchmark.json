@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "id": "steady/n1_mitigation",
+  "task_id": "steady_n1_mitigation_case39",
+  "title": "N-1 Audit and Mitigation (IEEE 39-bus)",
+  "category": "steady",
+  "summary": "Choose bounded operator actions that remove base-case and N-1 contingency violations on a stressed IEEE 39-bus case at the lowest action cost.",
+  "tags": [
+    "contingency-analysis",
+    "n-1",
+    "mitigation",
+    "ac-power-flow"
+  ],
+  "cases": [
+    "case39"
+  ],
+  "simulator": {
+    "name": "PyPSA (AC power flow)",
+    "open_source": true
+  },
+  "licensed_software": [],
+  "interface": "solution-file",
+  "scoring": {
+    "primary_metric": "remaining_violation_score",
+    "direction": "minimize",
+    "secondary_metrics": [
+      "action_cost",
+      "composite_score",
+      "feasible"
+    ],
+    "ranking_rule": "Primary: lower remaining_violation_score. Secondary: lower action_cost.",
+    "evaluator": "python scripts/evaluate_solution.py --solution <solution.json>"
+  },
+  "environment": {
+    "python": ">=3.10",
+    "file": "pyproject.toml",
+    "install": "python -m pip install -e .[dev]"
+  },
+  "tests": {
+    "python": [
+      "3.10",
+      "3.11",
+      "3.12"
+    ],
+    "install": "python -m pip install -e .[dev]",
+    "command": "python -m pytest -q"
+  },
+  "maintainers": [
+    "matheusduartedm",
+    "Burhan Abdullah"
+  ],
+  "formerly": "Steady Level 1 (benchmarks/steady/level_1, task_id steady_level_1_case39_easy)"
+}

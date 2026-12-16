@@ -1,0 +1,65 @@
+{
+  "task_id": "dynamic_bess_controller_tuning_infinite_bus",
+  "source": "README.md, Results section. Median over repeated independent runs of the best run, at the same simulation budget.",
+  "do_nothing": {
+    "note": "Run 0 of each test simulates the original parameters of test_grid.json. Its metrics are produced in every run but are not tabulated in the README."
+  },
+  "reference_methods": [
+    {
+      "method": "Opus 5.5",
+      "kind": "llm_agent",
+      "rmse_p_pu": 0.0004,
+      "r2_p": 1.0,
+      "rmse_v_pu": 0.0001,
+      "r2_v": 1.0
+    },
+    {
+      "method": "GPT-6",
+      "kind": "llm_agent",
+      "rmse_p_pu": 0.0004,
+      "r2_p": 1.0,
+      "rmse_v_pu": 0.0007,
+      "r2_v": 0.9959
+    },
+    {
+      "method": "GPT-5.6",
+      "kind": "llm_agent",
+      "rmse_p_pu": 0.0219,
+      "r2_p": 0.9733,
+      "rmse_v_pu": 0.0057,
+      "r2_v": 0.7798
+    },
+    {
+      "method": "Sonnet 5",
+      "kind": "llm_agent",
+      "rmse_p_pu": 0.0226,
+      "r2_p": 0.9717,
+      "rmse_v_pu": 0.0056,
+      "r2_v": 0.7886
+    },
+    {
+      "method": "GA",
+      "kind": "genetic_algorithm",
+      "rmse_p_pu": 0.0339,
+      "r2_p": 0.9363,
+      "rmse_v_pu": 0.0077,
+      "r2_v": 0.6035
+    },
+    {
+      "method": "Random",
+      "kind": "random_search",
+      "rmse_p_pu": 0.0472,
+      "r2_p": 0.8763,
+      "rmse_v_pu": 0.0056,
+      "r2_v": 0.7917
+    },
+    {
+      "method": "Haiku 4.5",
+      "kind": "llm_agent",
+      "rmse_p_pu": 0.0729,
+      "r2_p": 0.7055,
+      "rmse_v_pu": 0.0077,
+      "r2_v": 0.6037
+    }
+  ]
+}

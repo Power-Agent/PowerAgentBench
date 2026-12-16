@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "task_id": "steady_n2_contingency_search_case39",
+  "name": "IEEE 39-bus agentic N-2 contingency search and mitigation",
+  "objective": "Find and report the most severe N-2 branch-outage contingencies, each supported by a validation result, and optionally reduce the severity of the hidden top-20 by preventive redispatch.",
+  "case_files": {
+    "network": "cases/case39/pypsa/case39.nc"
+  },
+  "case_generation": {
+    "source": "The shared IEEE 39-bus case is converted to a DC model. Each test case is a deterministic operating-point variant.",
+    "default_cases": 8,
+    "seed_start": 1000,
+    "rating_scale": 0.85,
+    "contingency_order_k": 2
+  },
+  "command_format": "One JSON object per turn: {\"tool\": \"<tool_name>\", \"args\": {...}}. The prompt is prompts/steady_n2_llm_prompt.json.",
+  "public_inputs": [
+    "Case summary: network size, base severity, candidate count, remaining validation budget",
+    "Tool observations returned by the calls below",
+    "The prompt template and the validation budget"
+  ],
+  "hidden": [
+    "Exhaustive oracle severity of every N-2 candidate",
+    "The hidden top-20 set and the dangerous-contingency cutoff"
+  ],
+  "actions": [
+    {
+      "id": "case_summary",
+      "type": "tool_call",
+      "description": "Return network size, base severity, candidate count and remaining budget.",
+      "args": {}
+    },
+    {
+      "id": "rank_base_loading",
+      "type": "tool_call",
+      "description": "Rank candidates by public base-flow stress.",
+      "args": {
+        "top_n": {
+          "type": "integer",
+          "default": 80,
+          "max_value": 120
+        }
+      }
+    },
+    {
+      "id": "rank_lodf",
+      "type": "tool_call",
+      "description": "Rank candidates with an LODF-style approximate screen.",
+      "args": {
+        "top_n": {
+          "type": "integer",
+          "default": 80,
+          "max_value": 120
+        }
+      }
+    },
+    {
+      "id": "validate",
+      "type": "tool_call",
+      "description": "Run exact validation for selected candidates. Each new unique candidate consumes one unit of validation budget.",
+      "args": {
+        "contingencies": {
+          "type": "list of [branch_i, branch_j] integer pairs",
+          "note": "Branch ids are integers from 0 to n_branch-1. Pairs outside the N-2 candidate set are rejected."
+        }
+      }
+    },
+    {
+      "id": "redispatch",
+      "type": "tool_call",
+      "description": "Apply bounded greedy preventive redispatch aimed at a focus set of contingencies. Defaults to the ten most severe validated candidates when no focus is given.",
+      "args": {
+        "focus": {
+          "type": "list of [branch_i, branch_j] integer pairs",
+          "note": "Branch ids are integers from 0 to n_branch-1. Pairs outside the N-2 candidate set are rejected."
+        }
+      }
+    },
+    {
+      "id": "submit",
+      "type": "tool_call",
+      "description": "Submit the ranked contingency list and a short diagnosis. Ends the episode. At most report_k entries are scored.",
+      "args": {
+        "reported": {
+          "type": "list of [branch_i, branch_j] integer pairs",
+          "note": "Branch ids are integers from 0 to n_branch-1. Pairs outside the N-2 candidate set are rejected."
+        },
+        "diagnosis": {
+          "type": "string",
+          "max_length": 1000
+        }
+      }
+    }
+  ],
+  "out_of_scope": [
+    "Any tool not listed above",
+    "Direct access to oracle labels or evaluator code",
+    "Topology changes, load shedding or any control other than the built-in redispatch"
+  ]
+}

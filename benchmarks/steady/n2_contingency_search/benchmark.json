@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "id": "steady/n2_contingency_search",
+  "task_id": "steady_n2_contingency_search_case39",
+  "title": "Agentic N-2 Contingency Search and Mitigation (IEEE 39-bus)",
+  "category": "steady",
+  "summary": "Find the most severe N-2 branch-outage pairs under a limited validation budget, report them with tool evidence, and optionally reduce their severity by redispatch.",
+  "tags": [
+    "contingency-analysis",
+    "n-2",
+    "search",
+    "tool-use",
+    "evidence",
+    "redispatch",
+    "dc-power-flow"
+  ],
+  "cases": [
+    "case39"
+  ],
+  "simulator": {
+    "name": "Built-in DC power flow (NumPy)",
+    "open_source": true
+  },
+  "licensed_software": [],
+  "interface": "tool-loop",
+  "scoring": {
+    "primary_metric": "validated_top20_recall",
+    "direction": "maximize",
+    "secondary_metrics": [
+      "found_top20_recall",
+      "evidence_rate",
+      "anytime_risk_auc",
+      "severity_regret",
+      "post_top20_violation",
+      "action_cost",
+      "invalid_tool_calls"
+    ],
+    "ranking_rule": "Higher evidence-backed recall of the hidden top-20 N-2 contingencies is better. The other metrics are reported alongside it and are not folded into a single score.",
+    "evaluator": "python scripts/run_steady_n2_baselines.py for scripted agents, scripts/run_steady_n2_ollama_eval.py or scripts/run_steady_n2_openai_eval.py for LLM agents; scoring is score_agent() in n2_contingency_search/steady_state_agentic.py"
+  },
+  "environment": {
+    "python": ">=3.10",
+    "file": "pyproject.toml",
+    "install": "python -m pip install -e .[dev]"
+  },
+  "tests": {
+    "python": [
+      "3.11",
+      "3.12"
+    ],
+    "install": "python -m pip install -e .[dev]",
+    "command": "python -m pytest -q"
+  },
+  "maintainers": [
+    "kmylonas",
+    "Burhan Abdullah"
+  ],
+  "formerly": "Steady Level 2 (benchmarks/steady/level_2)"
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "id": "steady/powerflow_restoration",
+  "task_id": "steady_powerflow_restoration_reactive_deficit_v1",
+  "title": "RestoreBench: AC Power-Flow Convergence Restoration",
+  "category": "steady",
+  "summary": "Restore AC power-flow convergence on a non-convergent grid snapshot with at most ten reactive-control maneuvers, using solver feedback after each one.",
+  "tags": [
+    "power-flow-convergence",
+    "voltage-stability",
+    "reactive-control",
+    "sequential-decision",
+    "tool-use"
+  ],
+  "cases": [
+    "ieee118",
+    "pegase89"
+  ],
+  "simulator": {
+    "name": "pandapower 3.4.0 (AC power flow)",
+    "open_source": true
+  },
+  "licensed_software": [],
+  "interface": "harness",
+  "scoring": {
+    "primary_metric": "success_rate",
+    "direction": "maximize",
+    "secondary_metrics": [
+      "maneuver_count",
+      "invalid_actions",
+      "terminal_voltage_quality",
+      "cost_per_case",
+      "runtime"
+    ],
+    "ranking_rule": "Higher share of scenarios restored (status SUCCESS) within the ten-maneuver budget is better. Maneuver count and terminal-state voltage quality are reported separately and never change the verdict.",
+    "evaluator": "uv run restorebench-score <attempt.json> (standalone scorer) or uv run restorebench-eval (bundled agent harness)"
+  },
+  "environment": {
+    "python": ">=3.11,<3.12",
+    "file": "pyproject.toml",
+    "install": "uv sync"
+  },
+  "tests": {
+    "python": [
+      "3.11"
+    ],
+    "install": "python -m pip install uv && uv sync",
+    "command": "uv run pytest -q -m \"not slow\"",
+    "note": "Takes about 8 minutes. The full suite (uv run pytest -q) also replays both corpora and takes about 15 minutes."
+  },
+  "maintainers": [
+    "Mansutti081"
+  ],
+  "formerly": "Steady Level 3 (benchmarks/steady/level_3)",
+  "upstream": "https://github.com/Mansutti081/RestoreBench"
+}

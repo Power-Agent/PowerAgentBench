@@ -1,0 +1,15 @@
+{
+  "task_id": "dynamic_fault_severity_prediction_case39",
+  "_note": "Argument of the save_predictions MCP tool: a list with one entry per test scenario. Values below are placeholders.",
+  "predictions": [
+    {
+      "scenario_path": "Bus 12\\16.csv",
+      "severity_score": 0.0,
+      "stable": true,
+      "vmin_aft": 1.0,
+      "vmax_aft": 1.0,
+      "bus_vmax": "Bus 29",
+      "bus_vmin": "Bus 12"
+    }
+  ]
+}

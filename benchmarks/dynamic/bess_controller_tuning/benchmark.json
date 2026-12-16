@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "id": "dynamic/bess_controller_tuning",
+  "task_id": "dynamic_bess_controller_tuning_infinite_bus",
+  "title": "TuneBench: BESS Controller Tuning (ANDES)",
+  "category": "dynamic",
+  "summary": "Tune the controller parameters of a battery energy storage system so its simulated active-power and voltage responses match reference trajectories, within 15 simulations.",
+  "tags": [
+    "controller-tuning",
+    "model-calibration",
+    "inverter-based-resources",
+    "bess",
+    "mcp",
+    "time-domain-simulation"
+  ],
+  "cases": [
+    "test_grid.json (BESS on an infinite bus; benchmark-local)"
+  ],
+  "simulator": {
+    "name": "ANDES",
+    "open_source": true
+  },
+  "licensed_software": [],
+  "interface": "mcp-server",
+  "scoring": {
+    "primary_metric": "rmse",
+    "direction": "minimize",
+    "secondary_metrics": [
+      "max_abs_error",
+      "r2"
+    ],
+    "ranking_rule": "P test: lowest RMSE_P, tie (within 5%) broken by lowest max error. V test: lowest RMSE_Q + RMSE_V, tie (within 5%) broken by lowest max error sum. Metrics are computed after linear interpolation onto the target time grid.",
+    "evaluator": "Metrics are computed from the exported trajectories against Target_P.csv and Target_V.csv as specified in DESCRIPTION.txt; the run_tds audit log (ANDES_MCP_TDS_LOG) records what was actually simulated."
+  },
+  "environment": {
+    "python": ">=3.10",
+    "file": "requirements.txt",
+    "install": "python -m pip install -r requirements.txt"
+  },
+  "tests": {
+    "command": null,
+    "note": "No offline tests yet. A smoke test of the andes_mcp server and a reference metric script would be the natural first ones."
+  },
+  "maintainers": [
+    "Andrea-Pomarico"
+  ],
+  "formerly": "Dynamic Level 3 (benchmarks/dynamic/level3)"
+}

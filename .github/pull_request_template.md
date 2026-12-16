@@ -4,7 +4,7 @@
 
 ## Changes and scope
 
-<!-- Summarize the changes and affected benchmark levels or shared components. Explain how new functionality is used through an existing execution path or a documented manual workflow. -->
+<!-- Summarize the changes and name the affected benchmark folder(s) or shared components (cases/, tools/, CI). Explain how new functionality is used through an existing execution path or a documented manual workflow. -->
 
 ## Validation
 
@@ -28,3 +28,14 @@
 - [ ] Documentation and commands match the implementation.
 - [ ] Public/hidden data boundaries are preserved, and no secrets or licensed simulator data are included.
 - [ ] The description and validation evidence reflect the current revision.
+
+### New benchmark only
+
+<!-- Delete this section if the pull request does not add a benchmark. The format is defined in AGENTS.md. -->
+
+- [ ] The folder is `benchmarks/<category>/<benchmark_name>/`, named after the task, with no level number.
+- [ ] All required files are present and `python tools/validate_benchmarks.py` passes.
+- [ ] `benchmark.json` states the primary metric, its direction, the environment and the offline test command.
+- [ ] The README starts with the benchmark summary table and says which parts need licensed software.
+- [ ] `baseline_summary.json` contains the do-nothing baseline, and the command that produced the numbers.
+- [ ] The benchmark is listed in the catalog table of the root `README.md`.

@@ -1,0 +1,10 @@
+{
+  "task_id": "dynamic_bess_controller_tuning_infinite_bus",
+  "_note": "Final configuration reported by the agent in <RUN>/final/best_runs.json: the tuned parameter values of the best P run and the best V run. The keys below are placeholders for REPCA1/REECA1 parameter names.",
+  "PARAM_P": {
+    "<model>.<param>": 0.0
+  },
+  "PARAM_V": {
+    "<model>.<param>": 0.0
+  }
+}

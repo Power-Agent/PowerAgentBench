@@ -1,0 +1,6 @@
+# Python 3.11 with the PSS/E 36.2 bindings available (see README, Prerequisites).
+# PSS/E and DMView are licensed tools and are not installable with pip.
+anthropic
+numpy<2  # PSS/E needs numpy 1.x
+openpyxl
+matplotlib
