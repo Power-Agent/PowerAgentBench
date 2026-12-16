@@ -1,0 +1,81 @@
+name: benchmarks
+
+# One workflow for every benchmark. The "structure" job checks each benchmark
+# folder against AGENTS.md and builds the test matrix from the "tests" block of
+# each benchmark.json, so a new benchmark gets a CI job without editing this file.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    name: structure check
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_tests: ${{ steps.plan.outputs.has_tests }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate benchmark folders against AGENTS.md
+        run: python tools/validate_benchmarks.py
+
+      # Pull requests test only the benchmarks they touch (all of them when
+      # cases/, tools/ or .github/ change). Pushes and manual runs test all.
+      - name: Plan test matrix
+        id: plan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            python tools/validate_benchmarks.py --ci-matrix --changed-from "origin/$BASE_REF" --github-output "$GITHUB_OUTPUT"
+          else
+            python tools/validate_benchmarks.py --ci-matrix --github-output "$GITHUB_OUTPUT"
+          fi
+
+  tests:
+    name: ${{ matrix.id }} (py${{ matrix.python }})
+    needs: structure
+    if: needs.structure.outputs.has_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.structure.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.path }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the benchmark environment
+        env:
+          INSTALL_COMMAND: ${{ matrix.install }}
+        run: |
+          python -m pip install --upgrade pip
+          bash -c "$INSTALL_COMMAND"
+
+      - name: Run the benchmark's offline tests
+        env:
+          TEST_COMMAND: ${{ matrix.command }}
+        run: bash -c "$TEST_COMMAND"

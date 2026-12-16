@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "task_id": "<category>_<benchmark_name>_<case>",
+  "name": "<Short task name>",
+  "objective": "<What a successful submission achieves.>",
+  "public_inputs": ["<What the agent sees.>"],
+  "hidden": ["<What only the evaluator sees.>"],
+  "actions": [
+    {
+      "id": "<action_id>",
+      "type": "<action type>",
+      "description": "<What the action does.>",
+      "unit": "<unit>",
+      "min_value": 0.0,
+      "max_value": 1.0,
+      "step": 0.1
+    }
+  ],
+  "out_of_scope": ["<Moves that are not allowed.>"]
+}

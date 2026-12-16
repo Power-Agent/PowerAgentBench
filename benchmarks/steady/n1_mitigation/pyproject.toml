@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "poweragentbench-n1-mitigation"
+version = "0.1.0"
+description = "PowerAgentBench steady-state N-1 audit and mitigation benchmark (IEEE 39-bus)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pypsa>=1.0; python_version >= '3.11'",
+    "pypsa<1.0; python_version < '3.11'",
+    "pandapower",
+    "numpy",
+    "pandas",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["n1_mitigation*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

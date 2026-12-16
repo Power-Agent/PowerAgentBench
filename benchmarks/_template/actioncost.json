@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "task_id": "<category>_<benchmark_name>_<case>",
+  "cost_unit": "<benchmark_cost_points>",
+  "ranking_rule": "<How cost enters the ranking.>",
+  "actions": [
+    {
+      "id": "<action_id>",
+      "cost_per_step": 0.0,
+      "rationale": "<Why this cost.>"
+    }
+  ],
+  "budget": {
+    "note": "<Maximum simulations, validations or turns, and whether invalid actions consume budget.>"
+  }
+}

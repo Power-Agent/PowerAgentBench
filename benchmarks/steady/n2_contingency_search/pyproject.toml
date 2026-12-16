@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "poweragentbench-n2-contingency-search"
+version = "0.1.0"
+description = "PowerAgentBench steady-state agentic N-2 contingency search and mitigation benchmark"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    # PyPSA is only needed to read the shared IEEE 39-bus case (--case-source case39).
+    "pypsa>=1.0; python_version >= '3.11'",
+    "pypsa<1.0; python_version < '3.11'",
+    "numpy",
+    "pandas",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["n2_contingency_search*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

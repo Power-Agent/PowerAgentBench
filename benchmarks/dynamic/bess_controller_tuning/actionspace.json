@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "task_id": "dynamic_bess_controller_tuning_infinite_bus",
+  "name": "TuneBench: BESS controller tuning in ANDES",
+  "objective": "Match the reference trajectories of two consecutive tests by tuning REPCA1 and REECA1 control parameters: an active-power setpoint test (P) and a voltage-reference step test (V).",
+  "case_files": {
+    "network": "test_grid.json",
+    "target_p": "Target_P.csv",
+    "target_v": "Target_V.csv"
+  },
+  "simulator": {
+    "tool": "ANDES through the andes MCP server (python -m andes_mcp.server)"
+  },
+  "task_statement": "DESCRIPTION.txt is the full specification and the agent prompt. SIMULATION_setpoint_P.md and SIMULATION_setpoint_V.md give the per-test call sequences.",
+  "public_inputs": [
+    "test_grid.json, Target_P.csv, Target_V.csv",
+    "MCP tools: load_case, get_system_summary, list_models, list_devices, get_device_params, list_variables, set_param, add_alter, setup, run_power_flow, configure_tds, run_tds, export_results"
+  ],
+  "hidden": [
+    "The parameter values that generated the target trajectories",
+    "The run_tds audit log, when ANDES_MCP_TDS_LOG points outside the working folder"
+  ],
+  "actions": [
+    {
+      "id": "PARAM_P",
+      "type": "parameter_group",
+      "models": [
+        "REPCA1",
+        "REECA1"
+      ],
+      "description": "Active-power-branch control parameters of REPCA1 and REECA1, set with set_param before setup. Tuned in the P test only, then frozen at the values of the best P run."
+    },
+    {
+      "id": "PARAM_V",
+      "type": "parameter_group",
+      "models": [
+        "REPCA1",
+        "REECA1"
+      ],
+      "description": "Voltage and reactive-power-branch control parameters of REPCA1 and REECA1 (27 parameters), set with set_param before setup. Tuned in the V test only."
+    }
+  ],
+  "locked": [
+    "Model block diagrams",
+    "Connection and identification parameters: idx, name, bus, gen, reg, ree, line, busr, busf, u",
+    "Configuration switches: PFFLAG, VFLAG, QFLAG, PFLAG, PQFLAG, VCFlag, RefFlag, Fflag, PLflag",
+    "Initialization references: REECA1.Vref0, REECA1.Vref1",
+    "REECA1 Imax, Vdip, Vup and VDL curves; REPCA1 Vfrz",
+    "REGCA1 and all other models: PV, Slack, Line, Bus, BusFreq",
+    "Disturbance events, simulation duration and exported variables"
+  ],
+  "note": "DESCRIPTION.txt does not list the individual parameter names in PARAM_P and PARAM_V. Until it does, the split is by control branch as described above, and everything under 'locked' is excluded."
+}

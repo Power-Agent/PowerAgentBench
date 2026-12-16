@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "task_id": "dynamic_bess_controller_tuning_infinite_bus",
+  "cost_unit": "simulation_runs",
+  "ranking_rule": "Cost does not enter the score. All methods are compared at the same simulation budget.",
+  "costs": {
+    "run_tds": {
+      "cost_per_call": 1,
+      "rationale": "Each time-domain simulation counts against the shared budget."
+    },
+    "set_param": {
+      "cost_per_call": 0,
+      "rationale": "Changing parameters is free; only simulations are charged."
+    },
+    "run_power_flow": {
+      "cost_per_call": 0,
+      "rationale": "Not counted."
+    }
+  },
+  "budget": {
+    "tuning_runs": 15,
+    "verification_runs": 2,
+    "max_run_tds_calls": 17,
+    "note": "The 15 tuning runs are shared between the P test and the V test. The two final_check runs are outside the tuning budget. The server rejects run_tds calls beyond ANDES_MCP_MAX_TDS (17, set in .mcp.json); the counter resets only when the server restarts."
+  }
+}

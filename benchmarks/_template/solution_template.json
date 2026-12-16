@@ -1,0 +1,6 @@
+{
+  "task_id": "<category>_<benchmark_name>_<case>",
+  "actions": [
+    {"id": "<action_id>", "value": 0.0}
+  ]
+}

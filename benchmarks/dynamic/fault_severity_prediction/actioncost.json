@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "task_id": "dynamic_fault_severity_prediction_case39",
+  "cost_unit": "predictions",
+  "ranking_rule": "Cost does not enter the score.",
+  "costs": {
+    "memory_query": {
+      "cost_per_call": 0,
+      "rationale": "Retrieval over the training memory is unlimited."
+    },
+    "save_predictions": {
+      "cost_per_scenario": 1,
+      "rationale": "One committed prediction per test scenario; it cannot be revised."
+    },
+    "ground_truth_simulation": {
+      "cost_per_scenario": 0,
+      "rationale": "Run after the prediction is committed. Needs PowerFactory unless the result CSV already exists."
+    }
+  },
+  "budget": {
+    "predictions_per_scenario": 1,
+    "note": "The commit-before-simulate rule is the binding limit. It is stated in CLAUDE.md and relies on predictions being written to disk before evaluation; there is no call counter in the server."
+  }
+}

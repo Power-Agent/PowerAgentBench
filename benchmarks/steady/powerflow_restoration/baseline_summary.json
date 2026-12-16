@@ -1,0 +1,16 @@
+{
+  "task_id": "steady_powerflow_restoration_reactive_deficit_v1",
+  "do_nothing": {
+    "success_rate": 0.0,
+    "note": "Every shipped scenario is non-convergent before any maneuver, by construction."
+  },
+  "witness": {
+    "success_rate": 1.0,
+    "note": "Every scenario ships a deterministic witness sequence that restores convergence within the budget. Replay with: uv run restorebench-verify --dataset-dir dataset/<grid>"
+  },
+  "reference_methods": [],
+  "published_results": {
+    "note": "Results for seven LLMs across three agent configurations on both grids are published as figures only; no result cells ship with the repository. See the Results section of README.md and docs/figs/results/.",
+    "regenerate_with": "uv run restorebench-sweep --campaign <campaign>, then uv run restorebench-figures"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "task_id": "steady_powerflow_restoration_reactive_deficit_v1",
+  "cost_unit": "maneuvers",
+  "ranking_rule": "Cost does not change the success verdict. Maneuver count, LLM spend and runtime are reported next to the success rate.",
+  "costs": {
+    "maneuver": {
+      "cost_per_maneuver": 1,
+      "rationale": "Every proposed maneuver consumes one unit of the budget, whatever its type."
+    },
+    "invalid_action": {
+      "cost_per_maneuver": 1,
+      "rationale": "Invalid, malformed or inapplicable actions consume one maneuver and leave the network state unchanged."
+    }
+  },
+  "budget": {
+    "max_maneuvers": 10,
+    "note": "Enforced by the environment. An episode that has not converged after ten maneuvers ends with status BUDGET_EXHAUSTED."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "task_id": "steady_n2_contingency_search_case39",
+  "_note": "The final command of an episode. The agent sends it through the tool loop; it is not scored from a standalone file. The pairs below are format placeholders, not recommended candidates.",
+  "tool": "submit",
+  "args": {
+    "reported": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "diagnosis": "Brief evidence-backed summary."
+  }
+}

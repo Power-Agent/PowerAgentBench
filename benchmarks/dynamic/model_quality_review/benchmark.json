@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "id": "dynamic/model_quality_review",
+  "task_id": "dynamic_model_quality_review_solar",
+  "title": "Dynamic Model Quality Review (WECC Solar PV, DMView)",
+  "category": "dynamic",
+  "summary": "Diagnose why a solar PV dynamic model fails the DMView model-quality test suite and repair it by changing only four REECAU1 controller gains within five suite runs.",
+  "tags": [
+    "dynamic-model-quality",
+    "inverter-based-resources",
+    "controller-gains",
+    "diagnosis",
+    "tool-use"
+  ],
+  "cases": [
+    "solar_wecc"
+  ],
+  "simulator": {
+    "name": "PSS/E 36.2 driven by DMView 3.4",
+    "open_source": false
+  },
+  "licensed_software": [
+    "PSS/E 36.2",
+    "DMView 3.4"
+  ],
+  "interface": "harness",
+  "scoring": {
+    "primary_metric": "n_pass",
+    "direction": "maximize",
+    "secondary_metrics": [
+      "overall_pass",
+      "suite_runs_used"
+    ],
+    "ranking_rule": "Primary: pass the full eight-test suite. Secondary: fewer DMView suite runs.",
+    "evaluator": "harness/evaluator.py applied to DMView output, with thresholds frozen in harness/criteria.json; run through harness/driver.py"
+  },
+  "environment": {
+    "python": "3.11",
+    "file": "requirements.txt",
+    "install": "python -m pip install -r requirements.txt"
+  },
+  "tests": {
+    "command": null,
+    "note": "No offline tests yet. Every harness path needs PSS/E and DMView, which cannot run in CI."
+  },
+  "maintainers": [
+    "Qian Zhang"
+  ],
+  "formerly": "Dynamic Level 1 (benchmarks/dynamic/level1, task_id dynamic_level1_solar_dmq)"
+}
