@@ -1,13 +1,107 @@
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+import pypsa
+
 from n2_contingency_search.steady_state_agentic import (
+    DEFAULT_CASE39_NETWORK_FILE,
     AgentOutput,
     PFResult,
     SteadyN2ToolServer,
+    _balance_dispatch,
+    _pypsa_case_to_gridcase,
     compute_anytime_risk_metrics,
+    contingency_space,
+    dc_power_flow,
+    make_n2_case,
+    make_synthetic_case,
     score_agent,
 )
+
+
+class TestCase39BranchModel(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.network = pypsa.Network(DEFAULT_CASE39_NETWORK_FILE)
+
+    def test_flows_match_pypsa_with_the_same_injections(self):
+        network = self.network.copy()
+        case = _pypsa_case_to_gridcase(network, "case39", branch_model="pypsa_lpf")
+        # Balance at GridCase's bus 0 before PyPSA can assign the mismatch to G0.
+        network.add("Load", "balance", bus=case.bus_names[case.slack],
+                    p_set=case.gen_p.sum() - case.load.sum())
+        for lines in ((), ("L7",), ("L7", "L12")):
+            with self.subTest(lines=lines):
+                trial = network.copy()
+                outage = [case.branch_names.index(f"line:{name}") for name in lines]
+                for name in lines:
+                    trial.remove("Line", name)
+                trial.lpf()
+                np.testing.assert_allclose(trial.buses_t.p.iloc[0], case.base_injection, atol=1e-8, rtol=0)
+                reference = np.r_[trial.lines_t.p0.iloc[0], trial.transformers_t.p0.iloc[0]]
+                flows = dc_power_flow(case, outage).flows
+                np.testing.assert_allclose(np.delete(flows, outage), reference, atol=1e-8, rtol=0)
+
+    def test_matched_cases_share_dispatch_and_island_penalties(self):
+        with patch("pypsa.Network", side_effect=lambda path: self.network.copy()):
+            control = make_n2_case("case39-control", 1000)
+            effective = make_n2_case("case39-lpf", 1000)
+        self.assertFalse(np.array_equal(control.x, effective.x))
+        np.testing.assert_array_equal(control.gen_p, effective.gen_p)
+        np.testing.assert_array_equal(control.load, effective.load)
+        self.assertAlmostEqual(control.gen_p.sum(), control.load.sum())
+        self.assertTrue(np.all(control.gen_p >= control.gen_min))
+        self.assertTrue(np.all(control.gen_p <= control.gen_max))
+
+        splits = 0
+        for pair in contingency_space(control):
+            raw = dc_power_flow(control, pair)
+            lpf = dc_power_flow(effective, pair)
+            self.assertAlmostEqual(raw.island_penalty, lpf.island_penalty, msg=str(pair))
+            if lpf.island_penalty:
+                splits += 1
+                self.assertFalse(lpf.feasible)
+                self.assertGreaterEqual(lpf.island_penalty, 10.0)
+        self.assertEqual(splits, 473)
+
+    def test_balanced_islands_still_have_separate_angle_references(self):
+        case = _pypsa_case_to_gridcase(self.network.copy(), "case39")
+        case.explicit_islands = True
+        case = case.with_generation(np.zeros(case.n_gen))
+        case.load.fill(0)
+        outage = [case.branch_names.index(name) for name in ("line:L0", "transformer:T5")]
+        result = dc_power_flow(case, outage, island_weight=3.0)
+        self.assertFalse(result.feasible)
+        self.assertEqual(result.island_penalty, 3.0)
+        np.testing.assert_array_equal(result.flows, 0.0)
+
+    def test_balance_uses_remaining_room_in_both_directions(self):
+        case = make_synthetic_case(seed=1, n_gen=3)
+        case.gen_min = np.array([10., 0., 0.])
+        case.gen_max = np.array([20., 20., 10.])
+        start = np.array([20., 10., 0.])
+        np.testing.assert_allclose(_balance_dispatch(case, start, 40.), [20., 15., 5.])
+        np.testing.assert_allclose(_balance_dispatch(case, start, 20.), [15., 5., 0.])
+        for demand in (9., 51.):
+            with self.assertRaisesRegex(ValueError, "aggregate generator bounds"):
+                _balance_dispatch(case, start, demand)
+
+    def test_default_keeps_raw_reactances(self):
+        network = self.network.copy()
+        case = _pypsa_case_to_gridcase(network, "case39")
+        np.testing.assert_array_equal(case.x, np.r_[network.lines.x, network.transformers.x])
+
+    def test_unsupported_branches(self):
+        network = self.network.copy()
+        with self.assertRaisesRegex(ValueError, "Unknown branch model"):
+            _pypsa_case_to_gridcase(network, "case39", branch_model="typo")
+        network.transformers.at["T1", "phase_shift"] = 2.0
+        with self.assertRaisesRegex(ValueError, "T1.*phase shift"):
+            _pypsa_case_to_gridcase(network, "case39", branch_model="pypsa_lpf")
+        network.lines.at["L0", "x"] = 0.0
+        with self.assertRaisesRegex(ValueError, "L0.*x_pu_eff"):
+            _pypsa_case_to_gridcase(network, "case39", branch_model="pypsa_lpf")
 
 
 class TestAnytimeRiskMetrics(unittest.TestCase):

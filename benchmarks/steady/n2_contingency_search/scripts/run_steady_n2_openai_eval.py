@@ -16,8 +16,8 @@ from n2_contingency_search.steady_state_agentic import (
     evaluate_contingencies,
     latex_result_row,
     latex_result_row_with_diagnostics,
-    load_case39_dc,
-    make_synthetic_case,
+    N2_CASE_SOURCES,
+    make_n2_case,
     score_agent,
 )
 
@@ -124,7 +124,7 @@ def parse_args() -> argparse.Namespace:
         default=env_models or [os.getenv("POWERAGENTBENCH_OPENAI_MODEL", "gpt-5.5")],
         help="OpenAI model names. Can also be set with POWERAGENTBENCH_OPENAI_MODELS in .env.",
     )
-    parser.add_argument("--case-source", choices=["case39", "synthetic"], default="case39")
+    parser.add_argument("--case-source", choices=N2_CASE_SOURCES, default="case39")
     parser.add_argument("--network", type=Path, default=None, help="Optional PyPSA netCDF path for case39.")
     parser.add_argument("--cases", type=int, default=8)
     parser.add_argument("--seed-start", type=int, default=1000)
@@ -207,9 +207,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def make_case(args: argparse.Namespace, seed: int):
-    if args.case_source == "synthetic":
-        return make_synthetic_case(seed=seed, n_bus=24, n_line=36, n_gen=5)
-    return load_case39_dc(network_path=args.network, rating_scale=args.rating_scale, variant_seed=seed)
+    return make_n2_case(args.case_source, seed, args.network, args.rating_scale)
 
 
 def write_csv(path: Path, rows: List[Dict[str, Any]]) -> None:
@@ -231,6 +229,8 @@ def write_jsonl(path: Path, payload: Dict[str, Any]) -> None:
 
 def main() -> None:
     args = parse_args()
+    if args.case_source in ("case39-control", "case39-lpf"):
+        args.output_dir = args.output_dir / args.case_source
     args.output_dir.mkdir(parents=True, exist_ok=True)
     system_prompt = load_prompt_template(args.prompt_template)
     all_summaries: List[Dict[str, Any]] = []
