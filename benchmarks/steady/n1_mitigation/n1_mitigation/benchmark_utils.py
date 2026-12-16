@@ -330,15 +330,25 @@ def evaluate_solution(
     actionspace = load_actionspace(actionspace_path)
     actioncost = load_actioncost(actioncost_path)
     validated_actions = validate_action_values(action_values, actionspace)
+    scenario = load_or_build_scenario(network_path)
+    return _evaluate_plan(scenario, validated_actions, actionspace, actioncost)
 
-    network = load_or_build_scenario(network_path)
-    apply_actions(network, validated_actions, actionspace)
+
+def _evaluate_plan(
+    scenario: pypsa.Network,
+    validated_actions: dict[str, float],
+    actionspace: dict[str, Any],
+    actioncost: dict[str, Any],
+) -> dict[str, Any]:
+    # Apply the controls once. Each power flow needs an independent pre-solve
+    # copy because PyPSA writes results back to the network and reuses seeds.
+    network = apply_actions(scenario.copy(), validated_actions, actionspace)
 
     base_limits = actionspace["operating_limits"]["base_case"]
     contingency_limits = actionspace["operating_limits"]["contingency"]
 
     base_summary = summarize_operating_state(
-        network,
+        network.copy(),
         base_limits["line_loading_pct_max"],
         base_limits["bus_voltage_pu_min"],
         base_limits["bus_voltage_pu_max"],
@@ -347,8 +357,7 @@ def evaluate_solution(
     contingency_summaries: dict[str, Any] = {}
     contingency_violation_total = 0.0
     for contingency in actionspace["contingencies"]:
-        contingency_network = load_or_build_scenario(network_path)
-        apply_actions(contingency_network, validated_actions, actionspace)
+        contingency_network = network.copy()
         contingency_network.lines.at[contingency["component_id"], "active"] = False
         summary = summarize_operating_state(
             contingency_network,

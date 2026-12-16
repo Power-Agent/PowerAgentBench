@@ -181,6 +181,53 @@ Total remaining violation score:
 
 A fully feasible solution has `remaining_violation_score = 0.0`.
 
+## Optional task: post-action clearance
+
+Can the agent pick the best available plan and decide whether the system
+passes every N-1 check? These decisions can disagree. A plan that
+clears the intact case can still leave an N-1 violation.
+
+Give the agent the prepared case, action space, costs and [clearance.json](clearance.json).
+Each plan maps action IDs to values in the existing units. Omitted actions
+are zero. Both tasks use the same deterministic operating point. In the
+first, G7 dispatch is fixed. The second adds plans that can increase G7
+dispatch. Both menus use the existing AC evaluator.
+
+For each task choose one plan from its menu. Set `clear` to true only if
+**that plan** passes the base case and every listed contingency. For example,
+save this no-action submission as `answers.json`:
+
+```json
+{
+  "g7_fixed": {"plan": "hold", "clear": false},
+  "g7_available": {"plan": "hold", "clear": false}
+}
+```
+
+To check an agent's diagnosis, optionally include `failed_checks` in either
+answer. Use distinct IDs from `actionspace.json` and `base_case` for the
+intact network. If an outage of L7 overloads L6, the failed check is
+`L7_outage`. An empty array predicts that all checks pass. Omitting the
+field leaves the diagnosis unscored.
+
+After both decisions are final, run `python -m n1_mitigation.clearance answers.json`
+from this benchmark folder. Keep the returned evaluations out of the agent's
+observations. The scorer loads the network once and solves five base cases
+and fifteen outages on independent copies. It returns these fields per task:
+
+- `best_in_menu`: the selected plan minimizes remaining violation score,
+  then action cost. Exact ties receive equal credit.
+- `clearance_correct`: the submitted boolean agrees with the selected
+  plan's `feasible` flag. A failed power flow cannot clear.
+- `false_clear`: the agent declared an infeasible plan clear.
+- `missed_checks` and `spurious_checks` identify failures omitted or incorrectly
+  claimed by the agent. Both are null if the diagnosis was omitted. They do
+  not change the plan ranking or the clearance decision.
+- `plan`, `clear` and `evaluation` record the choice, claim and AC evaluation.
+
+Report the three flags separately. Neither task changes the original
+free-form action evaluation. Both menus are public regression cases.
+
 ## How To Rebuild the Benchmark Case
 
 From this folder:

@@ -1,0 +1,14 @@
+{
+  "task_id": "steady_n1_mitigation_case39",
+  "plans": {
+    "hold": {},
+    "g9": {"redispatch_G9_up": 100},
+    "g8_g9": {"redispatch_G8_up": 50, "redispatch_G9_up": 100},
+    "g7_g8_g9": {"redispatch_G7_up": 20, "redispatch_G8_up": 50, "redispatch_G9_up": 100},
+    "with_avr": {"redispatch_G7_up": 20, "redispatch_G8_up": 50, "redispatch_G9_up": 100, "vm_support_south": 0.01}
+  },
+  "tasks": {
+    "g7_fixed": ["hold", "g8_g9", "g9"],
+    "g7_available": ["hold", "with_avr", "g8_g9", "g9", "g7_g8_g9"]
+  }
+}
