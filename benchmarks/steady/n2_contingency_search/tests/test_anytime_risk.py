@@ -65,6 +65,33 @@ class TestCase39BranchModel(unittest.TestCase):
                 self.assertGreaterEqual(lpf.island_penalty, 10.0)
         self.assertEqual(splits, 473)
 
+    def test_checked_dispatch_respects_source_limits(self):
+        source = self.network.generators
+        with patch("pypsa.Network", side_effect=lambda path: self.network.copy()):
+            case = make_n2_case("case39-control", 1000)
+        np.testing.assert_array_equal(case.gen_max, source.p_nom * source.p_max_pu)
+        np.testing.assert_array_equal(case.gen_min, source.p_nom * source.p_min_pu)
+        self.assertTrue((source.p_set > case.gen_max).any())
+        raw = _pypsa_case_to_gridcase(self.network.copy(), "case39", checked=True)
+        self.assertAlmostEqual(raw.gen_p.sum(), raw.load.sum())
+        self.assertTrue(np.all(raw.gen_p <= raw.gen_max))
+
+    def test_island_flows_do_not_depend_on_bus_order(self):
+        case = _pypsa_case_to_gridcase(self.network.copy(), "case39", checked=True)
+        reverse = case.with_generation(case.gen_p)
+        reverse.load = case.load[::-1].copy()
+        reverse.slack = case.n_bus - 1 - case.slack
+        reverse.gen_buses = case.n_bus - 1 - case.gen_buses
+        reverse.from_bus = case.n_bus - 1 - case.from_bus
+        reverse.to_bus = case.n_bus - 1 - case.to_bus
+        reverse.bus_names = case.bus_names[::-1]
+        for pair in contingency_space(case):
+            expected = dc_power_flow(case, pair)
+            if expected.island_penalty:
+                actual = dc_power_flow(reverse, pair)
+                self.assertAlmostEqual(expected.severity, actual.severity, msg=str(pair))
+                np.testing.assert_allclose(expected.flows, actual.flows, atol=1e-7, rtol=0)
+
     def test_balanced_islands_still_have_separate_angle_references(self):
         case = _pypsa_case_to_gridcase(self.network.copy(), "case39")
         case.explicit_islands = True

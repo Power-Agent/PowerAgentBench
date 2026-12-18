@@ -169,7 +169,13 @@ def dc_power_flow(
         if abs(imbalance) > 1e-7:
             feasible = False
             island_penalty += island_weight * abs(imbalance) / max(1.0, float(case.load.sum()))
-            p[comp[0]] -= imbalance
+            if case.explicit_islands:
+                # Scale down net exports in a surplus island, or imports in a
+                # deficit island. The choice of angle reference must not set flows.
+                weights = np.maximum(np.sign(imbalance) * p[comp], 0.0)
+                p[comp] -= imbalance * weights / weights.sum()
+            else:
+                p[comp[0]] -= imbalance
 
     bbus = np.zeros((case.n_bus, case.n_bus), dtype=float)
     for i in range(case.n_line):
@@ -285,6 +291,7 @@ def _pypsa_case_to_gridcase(
     include_transformers: bool = True,
     *,
     branch_model: str = "legacy",
+    checked: bool = False,
 ) -> GridCase:
     if branch_model not in ("legacy", "pypsa_lpf"):
         raise ValueError(f"Unknown branch model: {branch_model}")
@@ -345,20 +352,28 @@ def _pypsa_case_to_gridcase(
     gen_min: List[float] = []
     gen_max: List[float] = []
     gen_cost: List[float] = []
-    for _, row in network.generators.iterrows():
+    for generator, row in network.generators.iterrows():
         bus = str(row["bus"])
         if bus not in bus_index:
             continue
         p = _series_value(row, ["p_set", "p"], 0.0)
-        p_nom = max(abs(p), _series_value(row, ["p_nom"], abs(p)))
         p_min_pu = _series_value(row, ["p_min_pu"], 0.0)
         p_max_pu = _series_value(row, ["p_max_pu"], 1.0)
-        gmin = min(p, p_min_pu * p_nom)
-        gmax = max(p, p_max_pu * p_nom, p + 1.0)
+        if checked:
+            # Some source setpoints exceed the nameplate. Do not turn that
+            # excess into extra capacity when constructing the comparison.
+            p_nom = _series_value(row, ["p_nom"], np.nan)
+            gmin, gmax = p_min_pu * p_nom, p_max_pu * p_nom
+            if not np.isfinite([gmin, gmax]).all() or p_nom < 0 or gmin > gmax:
+                raise ValueError(f"Invalid generator bounds for {generator}")
+        else:
+            p_nom = max(abs(p), _series_value(row, ["p_nom"], abs(p)))
+            gmin = max(0.0, min(p, p_min_pu * p_nom))
+            gmax = max(p_max_pu * p_nom, p + 1.0)
         gen_buses.append(bus_index[bus])
         gen_p.append(p)
-        gen_min.append(max(0.0, gmin))
-        gen_max.append(max(gmax, p + 1.0))
+        gen_min.append(gmin)
+        gen_max.append(gmax)
         gen_cost.append(max(1.0, _series_value(row, ["marginal_cost"], 10.0)))
 
     if not gen_buses:
@@ -380,7 +395,11 @@ def _pypsa_case_to_gridcase(
         name=name,
         branch_names=branch_names,
         bus_names=bus_names,
+        explicit_islands=checked,
     )
+    if checked:
+        clipped = np.clip(case.gen_p, case.gen_min, case.gen_max)
+        case.gen_p = _balance_dispatch(case, clipped, float(case.load.sum()))
     return _replace_missing_ratings(case)
 
 
@@ -415,7 +434,7 @@ def load_case39_dc(
 
     Set ``branch_model="pypsa_lpf"`` to use effective per-unit reactances
     including transformer taps. The default reproduces the paper's raw x.
-    With ``checked=True``, enforce dispatch bounds on seeded variants and
+    With ``checked=True``, enforce source bounds before and after perturbation and
     use an explicit angle reference per island, independent of branch model.
     """
     try:
@@ -439,8 +458,8 @@ def load_case39_dc(
         rating_scale=rating_scale,
         include_transformers=include_transformers,
         branch_model=branch_model,
+        checked=checked,
     )
-    case.explicit_islands = checked
     if checked and branch_model == "legacy":
         case.name = "case39_control"
     if variant_seed is not None:

@@ -92,14 +92,16 @@ python scripts/run_steady_n2_baselines.py --case-source case39-lpf --cases 8 --r
   The solver rejects nonzero phase shifts, nonfinite reactances and
   effective reactances below its denominator floor of 1e-6.
 
-Both modes redistribute a seed's residual demand in proportion to available
-generator headroom or footroom after clipping. If demand falls outside the
+Both modes clip dispatch to the source generator limits (`p_nom` times
+`p_min_pu` and `p_max_pu`) before and after perturbation. They distribute
+the residual in proportion to remaining room. If demand falls outside the
 aggregate DC dispatch bounds the run fails. For disconnected outages the
 solver fixes one angle per island and counts separation once (default weight
 10), in addition to the normalized imbalance penalty. This avoids depending
-on whether a floating-point solve detects a singular matrix. Balancing each
-island at its first bus is a scoring convention. Separated cases remain
-infeasible even if every island is balanced.
+on whether a floating-point solve detects a singular matrix. Within each
+island the screen proportionally reduces net exports for a surplus or net
+imports for a deficit. This keeps bus numbering out of the flow calculation.
+It does not model a corrective action. Separated cases remain infeasible.
 
 The scripted, Ollama and OpenAI runners write each comparison to
 `<output-dir>/<case-source>/`. In Python use `make_n2_case(source, seed)`.
