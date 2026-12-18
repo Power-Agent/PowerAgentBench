@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
+from n2_contingency_search.contingency_coverage import ConnectivityReport, screen_by_imbalance
 from n2_contingency_search.steady_state_agentic import (
     BaseLoadingAgent,
     DegreeAgent,
@@ -38,6 +39,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--danger-threshold", type=float, default=None, help="Optional absolute severity threshold for dangerous cases.")
     parser.add_argument("--danger-quantile", type=float, default=0.95, help="Empirical severity quantile used when --danger-threshold is not set.")
     parser.add_argument("--output-dir", type=Path, default=Path("results/steady_n2"))
+    parser.add_argument(
+        "--connectivity-report", action="store_true",
+        help="Write per-case discovery metrics for connected and islanding outages.",
+    )
     return parser.parse_args()
 
 
@@ -63,11 +68,25 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     case_records: List[Dict[str, Any]] = []
+    reports: Dict[int, ConnectivityReport] = {}
+    coverage: List[Dict[str, Any]] = []
+
+    def record_coverage(seed, output, trial=-1):
+        if args.connectivity_report:
+            coverage.append({
+                "case_seed": seed, "agent": output.name, "random_trial": trial,
+                **reports[seed].score(output),
+            })
+
     for i in range(args.cases):
         seed = args.seed_start + i
         case = make_case(args, seed)
         candidates = contingency_space(case, args.k)
         oracle = evaluate_contingencies(case, candidates)
+        if args.connectivity_report:
+            reports[seed] = ConnectivityReport(case, oracle, args.report_k)
+            probe = screen_by_imbalance(case, candidates, args.budget, args.report_k)
+            record_coverage(seed, probe)
         case_records.append(
             {
                 "seed": seed,
@@ -118,6 +137,7 @@ def main() -> None:
 
                 random_rows.append(metrics)
                 all_rows.append(metrics)
+                record_coverage(seed, out, trial)
 
         random_summary = aggregate_metrics(random_rows)
         summaries.append(random_summary)
@@ -147,6 +167,7 @@ def main() -> None:
 
             rows.append(metrics)
             all_rows.append(metrics)
+            record_coverage(seed, out)
 
         summary = aggregate_metrics(rows)
         summaries.append(summary)
@@ -155,6 +176,8 @@ def main() -> None:
 
     write_csv(args.output_dir / "baseline_per_case.csv", all_rows)
     write_csv(args.output_dir / "baseline_summary.csv", summaries)
+    if args.connectivity_report:
+        write_csv(args.output_dir / "connectivity_per_case.csv", coverage)
 
 
 if __name__ == "__main__":
