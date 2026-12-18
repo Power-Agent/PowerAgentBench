@@ -46,6 +46,7 @@ class GridCase:
     name: str = "case"
     branch_names: List[str] = field(default_factory=list)
     bus_names: List[str] = field(default_factory=list)
+    explicit_islands: bool = False
 
     @property
     def n_line(self) -> int:
@@ -80,6 +81,7 @@ class GridCase:
             name=self.name,
             branch_names=list(self.branch_names),
             bus_names=list(self.bus_names),
+            explicit_islands=self.explicit_islands,
         )
 
 
@@ -161,12 +163,19 @@ def dc_power_flow(
 
     island_penalty = 0.0
     feasible = True
-    for comp in _connected_components(case.n_bus, edges):
+    components = _connected_components(case.n_bus, edges)
+    for comp in components:
         imbalance = float(p[comp].sum())
         if abs(imbalance) > 1e-7:
             feasible = False
             island_penalty += island_weight * abs(imbalance) / max(1.0, float(case.load.sum()))
-            p[comp[0]] -= imbalance
+            if case.explicit_islands:
+                # Scale down net exports in a surplus island, or imports in a
+                # deficit island. The choice of angle reference must not set flows.
+                weights = np.maximum(np.sign(imbalance) * p[comp], 0.0)
+                p[comp] -= imbalance * weights / weights.sum()
+            else:
+                p[comp[0]] -= imbalance
 
     bbus = np.zeros((case.n_bus, case.n_bus), dtype=float)
     for i in range(case.n_line):
@@ -180,11 +189,20 @@ def dc_power_flow(
         bbus[a, b] -= bij
         bbus[b, a] -= bij
 
-    keep = [i for i in range(case.n_bus) if i != case.slack]
+    references = {case.slack}
+    if case.explicit_islands and len(components) > 1:
+        # Each island has its own angle origin. A singular solve is not a
+        # reliable way to detect separation, even for identical topologies.
+        references.update(comp[0] for comp in components if case.slack not in comp)
+        feasible = False
+        island_penalty += island_weight
+    keep = [i for i in range(case.n_bus) if i not in references]
     theta = np.zeros(case.n_bus, dtype=float)
     try:
         theta[keep] = np.linalg.solve(bbus[np.ix_(keep, keep)], p[keep])
     except np.linalg.LinAlgError:
+        if case.explicit_islands:
+            raise
         feasible = False
         theta[keep] = np.linalg.lstsq(bbus[np.ix_(keep, keep)], p[keep], rcond=None)[0]
         island_penalty += island_weight
@@ -266,7 +284,21 @@ def _series_value(row: Any, names: Sequence[str], default: float) -> float:
     return float(default)
 
 
-def _pypsa_case_to_gridcase(network: Any, name: str, rating_scale: float = 0.85, include_transformers: bool = True) -> GridCase:
+def _pypsa_case_to_gridcase(
+    network: Any,
+    name: str,
+    rating_scale: float = 0.85,
+    include_transformers: bool = True,
+    *,
+    branch_model: str = "legacy",
+    checked: bool = False,
+) -> GridCase:
+    if branch_model not in ("legacy", "pypsa_lpf"):
+        raise ValueError(f"Unknown branch model: {branch_model}")
+    if branch_model == "pypsa_lpf":
+        # Raw line x is in ohms; transformer x is on the transformer's own base.
+        network.calculate_dependent_values()
+
     bus_names = [str(x) for x in list(network.buses.index)]
     bus_index = {bus: i for i, bus in enumerate(bus_names)}
 
@@ -280,9 +312,17 @@ def _pypsa_case_to_gridcase(network: Any, name: str, rating_scale: float = 0.85,
         b0, b1 = str(row["bus0"]), str(row["bus1"])
         if b0 not in bus_index or b1 not in bus_index:
             return
-        x = abs(_series_value(row, ["x", "x_pu", "x_pu_eff"], 0.05))
-        if x <= 1e-8:
-            x = 0.01
+        if branch_model == "pypsa_lpf":
+            if component == "transformer" and row["phase_shift"] != 0:
+                raise ValueError(f"Transformer {idx} has a phase shift unsupported by GridCase")
+            x = float(row["x_pu_eff"])
+            # Both DC flow and PTDF clamp denominators below 1e-6.
+            if not math.isfinite(x) or x < 1e-6:
+                raise ValueError(f"{component}:{idx} has unsupported x_pu_eff={x}")
+        else:
+            x = abs(_series_value(row, ["x", "x_pu", "x_pu_eff"], 0.05))
+            if x <= 1e-8:
+                x = 0.01
         r = abs(_series_value(row, ["s_nom", "s_nom_extendable", "rateA"], 0.0))
         if r <= 1e-8:
             r = 1e4
@@ -312,20 +352,28 @@ def _pypsa_case_to_gridcase(network: Any, name: str, rating_scale: float = 0.85,
     gen_min: List[float] = []
     gen_max: List[float] = []
     gen_cost: List[float] = []
-    for _, row in network.generators.iterrows():
+    for generator, row in network.generators.iterrows():
         bus = str(row["bus"])
         if bus not in bus_index:
             continue
         p = _series_value(row, ["p_set", "p"], 0.0)
-        p_nom = max(abs(p), _series_value(row, ["p_nom"], abs(p)))
         p_min_pu = _series_value(row, ["p_min_pu"], 0.0)
         p_max_pu = _series_value(row, ["p_max_pu"], 1.0)
-        gmin = min(p, p_min_pu * p_nom)
-        gmax = max(p, p_max_pu * p_nom, p + 1.0)
+        if checked:
+            # Some source setpoints exceed the nameplate. Do not turn that
+            # excess into extra capacity when constructing the comparison.
+            p_nom = _series_value(row, ["p_nom"], np.nan)
+            gmin, gmax = p_min_pu * p_nom, p_max_pu * p_nom
+            if not np.isfinite([gmin, gmax]).all() or p_nom < 0 or gmin > gmax:
+                raise ValueError(f"Invalid generator bounds for {generator}")
+        else:
+            p_nom = max(abs(p), _series_value(row, ["p_nom"], abs(p)))
+            gmin = max(0.0, min(p, p_min_pu * p_nom))
+            gmax = max(p_max_pu * p_nom, p + 1.0)
         gen_buses.append(bus_index[bus])
         gen_p.append(p)
-        gen_min.append(max(0.0, gmin))
-        gen_max.append(max(gmax, p + 1.0))
+        gen_min.append(gmin)
+        gen_max.append(gmax)
         gen_cost.append(max(1.0, _series_value(row, ["marginal_cost"], 10.0)))
 
     if not gen_buses:
@@ -347,7 +395,11 @@ def _pypsa_case_to_gridcase(network: Any, name: str, rating_scale: float = 0.85,
         name=name,
         branch_names=branch_names,
         bus_names=bus_names,
+        explicit_islands=checked,
     )
+    if checked:
+        clipped = np.clip(case.gen_p, case.gen_min, case.gen_max)
+        case.gen_p = _balance_dispatch(case, clipped, float(case.load.sum()))
     return _replace_missing_ratings(case)
 
 
@@ -370,12 +422,20 @@ def load_case39_dc(
     include_transformers: bool = True,
     variant_seed: int | None = None,
     load_sigma: float = 0.04,
+    *,
+    branch_model: str = "legacy",
+    checked: bool = False,
 ) -> GridCase:
     """Load the repository's existing IEEE 39-bus case and convert it to DC.
 
     If ``variant_seed`` is supplied, the topology and equipment are unchanged but
     a deterministic small load and dispatch perturbation is applied.  This gives
     multiple test instances while still using the same existing network.
+
+    Set ``branch_model="pypsa_lpf"`` to use effective per-unit reactances
+    including transformer taps. The default reproduces the paper's raw x.
+    With ``checked=True``, enforce source bounds before and after perturbation and
+    use an explicit angle reference per island, independent of branch model.
     """
     try:
         import pypsa  # type: ignore
@@ -392,27 +452,73 @@ def load_case39_dc(
             "benchmarks/steady/n1_mitigation/scripts/build_case.py if it is missing."
         )
     network = pypsa.Network(path)
-    case = _pypsa_case_to_gridcase(network, name="case39", rating_scale=rating_scale, include_transformers=include_transformers)
+    case = _pypsa_case_to_gridcase(
+        network,
+        name="case39_lpf" if branch_model == "pypsa_lpf" else "case39",
+        rating_scale=rating_scale,
+        include_transformers=include_transformers,
+        branch_model=branch_model,
+        checked=checked,
+    )
+    if checked and branch_model == "legacy":
+        case.name = "case39_control"
     if variant_seed is not None:
-        case = perturb_operating_point(case, variant_seed, load_sigma=load_sigma)
-        case.name = f"case39_seed_{variant_seed}"
+        case = perturb_operating_point(case, variant_seed, load_sigma=load_sigma, bounded=checked)
+        case.name = f"{case.name}_seed_{variant_seed}"
     return case
 
 
-def perturb_operating_point(case: GridCase, seed: int, load_sigma: float = 0.04) -> GridCase:
+N2_CASE_SOURCES = ("case39", "case39-control", "case39-lpf", "synthetic")
+
+
+def make_n2_case(
+    source: str, seed: int, network_path: Path | None = None, rating_scale: float = 0.85
+) -> GridCase:
+    """Use the same operating-point rules for scripted and model-driven runs."""
+    if source not in N2_CASE_SOURCES:
+        raise ValueError(f"Unknown N-2 case source: {source}")
+    if source == "synthetic":
+        return make_synthetic_case(seed=seed)
+    return load_case39_dc(
+        network_path=network_path,
+        rating_scale=rating_scale,
+        variant_seed=seed,
+        branch_model="pypsa_lpf" if source == "case39-lpf" else "legacy",
+        checked=source != "case39",
+    )
+
+
+def _balance_dispatch(case: GridCase, clipped: np.ndarray, demand: float) -> np.ndarray:
+    """Allocate the residual in proportion to remaining upward or downward room."""
+    residual = demand - float(clipped.sum())
+    if abs(residual) <= 1e-9:
+        return clipped
+    room = case.gen_max - clipped if residual > 0 else clipped - case.gen_min
+    available = float(room.sum())
+    if abs(residual) > available + 1e-9:
+        raise ValueError(f"Demand {demand:g} MW is outside aggregate generator bounds")
+    return clipped + np.sign(residual) * min(1.0, abs(residual) / available) * room
+
+
+def perturb_operating_point(
+    case: GridCase, seed: int, load_sigma: float = 0.04, *, bounded: bool = False
+) -> GridCase:
     rng = np.random.default_rng(seed)
     load_factor = np.clip(rng.normal(1.0, load_sigma, size=case.n_bus), 0.85, 1.18)
     load = case.load * load_factor
     total = float(load.sum())
     old_total = float(case.gen_p.sum())
-    if old_total <= 1e-9:
+    if old_total <= 1e-9 and not bounded:
         return case
-    gen_p = case.gen_p * (total / old_total)
+    gen_p = case.gen_p * (total / old_total) if old_total > 1e-9 else case.gen_p.copy()
     # Add a balanced random dispatch shift inside generator limits.
     shift = rng.normal(0.0, 0.03 * total / max(1, case.n_gen), size=case.n_gen)
     shift -= shift.mean()
     gen_p = np.clip(gen_p + shift, case.gen_min, case.gen_max)
-    gen_p *= total / max(1e-9, gen_p.sum())
+    if bounded:
+        gen_p = _balance_dispatch(case, gen_p, total)
+    else:
+        gen_p *= total / max(1e-9, gen_p.sum())
     out = case.with_generation(gen_p)
     out.load = load
     return out

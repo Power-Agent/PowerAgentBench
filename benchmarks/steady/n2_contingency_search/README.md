@@ -74,6 +74,42 @@ results/steady_n2/
 
 The baseline runner writes per-case CSVs, aggregate CSVs, and LaTeX table rows.
 
+### Comparing branch models on case39
+
+Use the default `--case-source case39` to reproduce the published setup.
+For a comparison that varies only the branch model, run the same seeds
+and budgets in both of these modes:
+
+```bash
+python scripts/run_steady_n2_baselines.py --case-source case39-control --cases 8 --random-trials 1
+python scripts/run_steady_n2_baselines.py --case-source case39-lpf --cases 8 --random-trials 1
+```
+
+- `case39-control` retains the raw `x` values. Lines use ohms and transformers
+  use per unit on their own base.
+- `case39-lpf` uses PyPSA's `x_pu_eff` for screening and validation. This
+  accounts for tap ratios and puts both branch types on a common base.
+  The solver rejects nonzero phase shifts, nonfinite reactances and
+  effective reactances below its denominator floor of 1e-6.
+
+Both modes clip dispatch to the source generator limits (`p_nom` times
+`p_min_pu` and `p_max_pu`) before and after perturbation. They distribute
+the residual in proportion to remaining room. If demand falls outside the
+aggregate DC dispatch bounds the run fails. For disconnected outages the
+solver fixes one angle per island and counts separation once (default weight
+10), in addition to the normalized imbalance penalty. This avoids depending
+on whether a floating-point solve detects a singular matrix. Within each
+island the screen proportionally reduces net exports for a surplus or net
+imports for a deficit. This keeps bus numbering out of the flow calculation.
+It does not model a corrective action. Separated cases remain infeasible.
+
+The scripted, Ollama and OpenAI runners write each comparison to
+`<output-dir>/<case-source>/`. In Python use `make_n2_case(source, seed)`.
+Run the agent and oracle together for each model. If checking flows against
+PyPSA, match bus injections first. GridCase balances at bus 0, while PyPSA
+uses the slack generator. Comparing either mode directly to the published
+default also changes dispatch and island handling.
+
 ## Configure Ollama Without Committing Private Endpoints
 
 Copy the example environment file and edit it locally:
