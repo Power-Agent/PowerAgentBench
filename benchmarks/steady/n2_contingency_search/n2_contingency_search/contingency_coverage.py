@@ -53,7 +53,16 @@ class ConnectivityReport:
         self.top = set(ranked[:top_m])
         # A balanced island can have zero net injection. Use topology alone.
         islands = {c for c in ranked if len(_components(case, c)) > 1}
-        self.groups = {"connected": set(ranked) - islands, "islanding": islands}
+        # A pair can split the network even though neither branch is a bridge.
+        # Check branch IDs individually so parallel circuits stay distinct.
+        bridges = {i for i in range(case.n_line) if len(_components(case, (i,))) > 1}
+        with_bridge = {c for c in islands if not bridges.isdisjoint(c)}
+        self.groups = {
+            "connected": set(ranked) - islands,
+            "islanding": islands,
+            "with_bridge": with_bridge,
+            "pair_only": islands - with_bridge,
+        }
         self.targets = {
             name: set(islice((c for c in ranked if c in members), top_m))
             for name, members in self.groups.items()

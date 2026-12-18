@@ -218,6 +218,20 @@ class TestConnectivityReport(unittest.TestCase):
         self.assertEqual(row["islanding_top_recall"], 0.)
         self.assertEqual(row["global_top_reported_validated"], 0)
 
+    def test_only_joint_removal_disconnects_bus_two_from_the_triangle(self):
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        oracle = {(0, 4): 9., (2, 3): 8., (0, 1): 2.}
+        report = ConnectivityReport(self.case, oracle, top_m=1)
+        row = report.score(AgentOutput("test", {(2, 3): 8.}, [(2, 3)]))
+        self.assertEqual(row["islanding_candidates"], 2)
+        self.assertEqual(row["with_bridge_candidates"], 1)
+        self.assertEqual(row["pair_only_candidates"], 1)
+        self.assertEqual(row["with_bridge_in_global_top"], 1)
+        self.assertEqual(row["pair_only_in_global_top"], 0)
+        self.assertEqual(row["pair_only_top_recall"], 1.)
+        self.assertEqual(row["islanding_top_recall"], 0.)
+
     def test_empty_group_and_short_ranking(self):
         from n2_contingency_search.contingency_coverage import ConnectivityReport
 
@@ -228,6 +242,8 @@ class TestConnectivityReport(unittest.TestCase):
         self.assertEqual(row["connected_top_recall"], 0.5)
         self.assertEqual(row["global_top_reported_validated"], 1)
         self.assertIsNone(row["islanding_top_recall"])
+        self.assertIsNone(row["with_bridge_top_recall"])
+        self.assertIsNone(row["pair_only_top_recall"])
         with self.assertRaises(ValueError):
             ConnectivityReport(self.case, oracle, top_m=0)
 

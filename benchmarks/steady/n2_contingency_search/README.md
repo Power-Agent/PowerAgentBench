@@ -271,7 +271,14 @@ evaluator groups outages by the number of components left after removing
 the specified branches. An electrically balanced island still counts as
 separation. No group labels or oracle scores are sent to agents.
 
-For each of `connected` and `islanding`, the report counts candidates,
+The `islanding` group has two disjoint subgroups. In `with_bridge`, at
+least one branch would disconnect the network on its own. In `pair_only`,
+the two branches must fail together. On the connected case39 network the
+1,035 pairs comprise 562 connected pairs, 440 with a bridge and 33 that
+separate only together. Add the two subgroups to recover the islanding
+count. Their top lists are ranked independently.
+
+For each group the report counts candidates,
 entries in the global top list, unique pre-action validations and hits
 within the group's own top list. Each list takes up to `--report-k` cases
 in descending oracle severity, preserving candidate order on ties.
