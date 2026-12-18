@@ -55,10 +55,16 @@ def test_clearance_with_case39(clearance_answers, monkeypatch):
     assert not available["false_clear"]
     assert available["missed_checks"] is None
     assert available["spurious_checks"] is None
+    assert "line loading" in available["clearance_scope"]
+    state = available["evaluation"]["contingencies"]["L7_outage"]
+    assert state["above_p_max_mw"]["G0"] == pytest.approx(732.283, abs=0.01)
+    assert state["above_p_max_mw"]["G2"] == pytest.approx(75)
+    assert state["violation_score"] == 0
 
 
 def test_clearance_scores_the_selected_plan_and_breaks_ties_by_cost(clearance_answers, monkeypatch):
-    def evaluate(scenario, actions, actionspace, costs):
+    def evaluate(scenario, actions, actionspace, costs, *, report_generator_limits):
+        assert report_generator_limits
         feasible = actions["redispatch_G7_up"] > 0
         return {
             "remaining_violation_score": 0 if feasible else 0.01,

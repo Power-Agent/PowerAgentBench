@@ -184,7 +184,7 @@ A fully feasible solution has `remaining_violation_score = 0.0`.
 ## Optional task: post-action clearance
 
 Can the agent pick the best available plan and decide whether the system
-passes every N-1 check? These decisions can disagree. A plan that
+passes the listed line and voltage checks? These decisions can disagree. A plan that
 clears the intact case can still leave an N-1 violation.
 
 Give the agent the prepared case, action space, costs and [clearance.json](clearance.json).
@@ -194,7 +194,10 @@ first, G7 dispatch is fixed. The second adds plans that can increase G7
 dispatch. Both menus use the existing AC evaluator.
 
 For each task choose one plan from its menu. Set `clear` to true only if
-**that plan** passes the base case and every listed contingency. For example,
+**that plan** converges and meets the listed line loading and bus voltage
+limits in the base case and every listed contingency. The slack generator
+absorbs the power mismatch. A clear result does not establish that the
+generators can supply the required power within their ratings. For example,
 save this no-action submission as `answers.json`:
 
 ```json
@@ -224,6 +227,9 @@ and fifteen outages on independent copies. It returns these fields per task:
   claimed by the agent. Both are null if the diagnosis was omitted. They do
   not change the plan ranking or the clearance decision.
 - `plan`, `clear` and `evaluation` record the choice, claim and AC evaluation.
+- `clearance_scope` states which checks count. Each evaluated state includes
+  `above_p_max_mw`, the MW above each exceeded static generator limit, or
+  null if the solve failed. These diagnostics do not change any score.
 
 Report the three flags separately. Neither task changes the original
 free-form action evaluation. Both menus are public regression cases.

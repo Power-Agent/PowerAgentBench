@@ -67,7 +67,9 @@ def evaluate_clearance(submission: dict[str, Any]) -> dict[str, Any]:
     results = {}
     for name, actions in spec["plans"].items():
         validated = validate_action_values(actions, actionspace)
-        result = _evaluate_plan(scenario, validated, actionspace, costs)
+        result = _evaluate_plan(
+            scenario, validated, actionspace, costs, report_generator_limits=True
+        )
         if not math.isfinite(result["remaining_violation_score"]):
             raise ValueError(f"Non-finite violation score for {name}")
         results[name] = result
@@ -87,6 +89,7 @@ def evaluate_clearance(submission: dict[str, Any]) -> dict[str, Any]:
             "plan": plan,
             "clear": clear,
             "best_in_menu": rank(plan) == min(map(rank, menu)),
+            "clearance_scope": "convergence, listed line loading and bus voltage limits only",
             "clearance_correct": clear == result["feasible"],
             "false_clear": clear and not result["feasible"],
             "missed_checks": sorted(failed - set(claimed))
