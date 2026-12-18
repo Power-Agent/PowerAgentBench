@@ -465,10 +465,13 @@ def lodf_matrix(case: GridCase) -> np.ndarray:
     return lodf
 
 
-def predicted_nk_severity(case: GridCase, contingency: Contingency, lodf: np.ndarray | None = None) -> float:
+def predicted_nk_severity(
+    case: GridCase, contingency: Contingency, lodf: np.ndarray | None = None,
+    *, intact: PFResult | None = None,
+) -> float:
     if lodf is None:
         lodf = lodf_matrix(case)
-    base = dc_power_flow(case, outage=()).flows
+    base = (intact if intact is not None else dc_power_flow(case)).flows
     pred = base.copy()
     for out in contingency:
         pred += lodf[:, int(out)] * base[int(out)]
@@ -478,20 +481,33 @@ def predicted_nk_severity(case: GridCase, contingency: Contingency, lodf: np.nda
     return float(np.maximum(loading - 1.10, 0.0).sum())
 
 
-def base_loading_score(case: GridCase, contingency: Contingency) -> float:
-    base = dc_power_flow(case, outage=()).loading
+def base_loading_score(
+    case: GridCase, contingency: Contingency, *, intact: PFResult | None = None,
+) -> float:
+    base = (intact if intact is not None else dc_power_flow(case)).loading
     return float(sum(base[int(i)] for i in contingency))
 
 
-def degree_score(case: GridCase, contingency: Contingency) -> float:
+def _bus_degrees(case: GridCase) -> np.ndarray:
     degree = np.zeros(case.n_bus, dtype=float)
     for a, b in zip(case.from_bus, case.to_bus):
         degree[int(a)] += 1
         degree[int(b)] += 1
+    return degree
+
+
+def degree_score(
+    case: GridCase, contingency: Contingency, *,
+    intact: PFResult | None = None, degree: np.ndarray | None = None,
+) -> float:
+    if degree is None:
+        degree = _bus_degrees(case)
+    if intact is None:
+        intact = dc_power_flow(case)
     score = 0.0
     for line in contingency:
         score += degree[int(case.from_bus[int(line)])] + degree[int(case.to_bus[int(line)])]
-        score += base_loading_score(case, (int(line),))
+        score += intact.loading[int(line)]
     return float(score)
 
 
@@ -571,7 +587,8 @@ class NoValidationHeuristicAgent:
         self.report_k = int(report_k)
 
     def run(self, case: GridCase, candidates: Sequence[Contingency]) -> AgentOutput:
-        ranked = sorted(candidates, key=lambda c: base_loading_score(case, c), reverse=True)[: self.report_k]
+        intact = dc_power_flow(case)
+        ranked = sorted(candidates, key=lambda c: base_loading_score(case, c, intact=intact), reverse=True)[: self.report_k]
         return AgentOutput("No-validation", {}, ranked, validation_budget=0.0)
 
 
@@ -596,7 +613,9 @@ class DegreeAgent:
         self.report_k = int(report_k)
 
     def run(self, case: GridCase, candidates: Sequence[Contingency]) -> AgentOutput:
-        selected = sorted(candidates, key=lambda c: degree_score(case, c), reverse=True)[: self.budget]
+        intact = dc_power_flow(case)
+        degree = _bus_degrees(case)
+        selected = sorted(candidates, key=lambda c: degree_score(case, c, intact=intact, degree=degree), reverse=True)[: self.budget]
         values = evaluate_contingencies(case, selected)
         reported = sorted(values, key=lambda c: values[c], reverse=True)[: self.report_k]
         return AgentOutput("Topology", values, reported, validation_budget=float(self.budget))
@@ -608,7 +627,8 @@ class BaseLoadingAgent:
         self.report_k = int(report_k)
 
     def run(self, case: GridCase, candidates: Sequence[Contingency]) -> AgentOutput:
-        selected = sorted(candidates, key=lambda c: base_loading_score(case, c), reverse=True)[: self.budget]
+        intact = dc_power_flow(case)
+        selected = sorted(candidates, key=lambda c: base_loading_score(case, c, intact=intact), reverse=True)[: self.budget]
         values = evaluate_contingencies(case, selected)
         reported = sorted(values, key=lambda c: values[c], reverse=True)[: self.report_k]
         return AgentOutput("Base-loading", values, reported, validation_budget=float(self.budget))
@@ -621,7 +641,8 @@ class LODFAgent:
 
     def run(self, case: GridCase, candidates: Sequence[Contingency]) -> AgentOutput:
         lodf = lodf_matrix(case)
-        selected = sorted(candidates, key=lambda c: predicted_nk_severity(case, c, lodf), reverse=True)[: self.budget]
+        intact = dc_power_flow(case)
+        selected = sorted(candidates, key=lambda c: predicted_nk_severity(case, c, lodf, intact=intact), reverse=True)[: self.budget]
         values = evaluate_contingencies(case, selected)
         reported = sorted(values, key=lambda c: values[c], reverse=True)[: self.report_k]
         return AgentOutput("LODF-screen", values, reported, validation_budget=float(self.budget))
@@ -646,11 +667,19 @@ class HybridToolAgent:
 
         n_base = max(1, int(round(self.base_share * self.budget)))
         n_lodf = max(1, int(round(self.lodf_share * self.budget)))
-        add_many(sorted(candidates, key=lambda c: base_loading_score(case, c), reverse=True)[:n_base])
+        # The dispatch is fixed for this search. Outage validations still solve individually.
+        intact = dc_power_flow(case)
+        by_loading = sorted(candidates, key=lambda c: base_loading_score(case, c, intact=intact), reverse=True)
+        add_many(by_loading[:n_base])
         lodf = lodf_matrix(case)
-        add_many(sorted(candidates, key=lambda c: predicted_nk_severity(case, c, lodf), reverse=True)[:n_lodf])
-        add_many(sorted(candidates, key=lambda c: degree_score(case, c), reverse=True))
-        add_many(sorted(candidates, key=lambda c: base_loading_score(case, c), reverse=True))
+        by_lodf = sorted(
+            candidates, key=lambda c: predicted_nk_severity(case, c, lodf, intact=intact), reverse=True
+        )
+        add_many(by_lodf[:n_lodf])
+        degree = _bus_degrees(case)
+        add_many(sorted(
+            candidates, key=lambda c: degree_score(case, c, intact=intact, degree=degree), reverse=True
+        ))
         values = evaluate_contingencies(case, selected[: self.budget])
         reported = sorted(values, key=lambda c: values[c], reverse=True)[: self.report_k]
         return AgentOutput("Hybrid-tool", values, reported, validation_budget=float(self.budget))
@@ -873,15 +902,19 @@ class SteadyN2ToolServer:
                 "base_max_loading": round(float(base.loading.max()), 6),
                 "remaining_validations": self.state.remaining_validations,
             }, False, None
-        if tool == "rank_base_loading":
+        if tool in ("rank_base_loading", "rank_lodf"):
             top_n = min(int(args.get("top_n", 80)), self.max_rank_return)
-            ranked = sorted(self.candidates, key=lambda c: base_loading_score(eval_case, c), reverse=True)[:top_n]
-            return {"ranked": [{"outage": list(c), "score": round(base_loading_score(eval_case, c), 6)} for c in ranked], "remaining_validations": self.state.remaining_validations}, False, None
-        if tool == "rank_lodf":
-            top_n = min(int(args.get("top_n", 80)), self.max_rank_return)
-            lodf = lodf_matrix(eval_case)
-            ranked = sorted(self.candidates, key=lambda c: predicted_nk_severity(eval_case, c, lodf), reverse=True)[:top_n]
-            return {"ranked": [{"outage": list(c), "score": round(predicted_nk_severity(eval_case, c, lodf), 6)} for c in ranked], "remaining_validations": self.state.remaining_validations}, False, None
+            intact = dc_power_flow(eval_case)
+            if tool == "rank_lodf":
+                lodf = lodf_matrix(eval_case)
+                scores = [(c, predicted_nk_severity(eval_case, c, lodf, intact=intact)) for c in self.candidates]
+            else:
+                scores = [(c, base_loading_score(eval_case, c, intact=intact)) for c in self.candidates]
+            scores.sort(key=lambda pair: pair[1], reverse=True)
+            return {
+                "ranked": [{"outage": list(c), "score": round(v, 6)} for c, v in scores[:top_n]],
+                "remaining_validations": self.state.remaining_validations,
+            }, False, None
         if tool == "validate":
             parsed = extract_tool_contingencies(args, "contingencies")
             if parsed.raw_count == 0:
