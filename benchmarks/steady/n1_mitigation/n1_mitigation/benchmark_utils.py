@@ -330,25 +330,40 @@ def evaluate_solution(
     actionspace = load_actionspace(actionspace_path)
     actioncost = load_actioncost(actioncost_path)
     validated_actions = validate_action_values(action_values, actionspace)
+    scenario = load_or_build_scenario(network_path)
+    return _evaluate_plan(scenario, validated_actions, actionspace, actioncost)
 
-    network = load_or_build_scenario(network_path)
-    apply_actions(network, validated_actions, actionspace)
+
+def _evaluate_plan(
+    scenario: pypsa.Network,
+    validated_actions: dict[str, float],
+    actionspace: dict[str, Any],
+    actioncost: dict[str, Any],
+    *,
+    report_generator_limits: bool = False,
+) -> dict[str, Any]:
+    # Apply the controls once. Each power flow needs an independent pre-solve
+    # copy because PyPSA writes results back to the network and reuses seeds.
+    network = apply_actions(scenario.copy(), validated_actions, actionspace)
 
     base_limits = actionspace["operating_limits"]["base_case"]
     contingency_limits = actionspace["operating_limits"]["contingency"]
 
+    base_network = network.copy()
     base_summary = summarize_operating_state(
-        network,
+        base_network,
         base_limits["line_loading_pct_max"],
         base_limits["bus_voltage_pu_min"],
         base_limits["bus_voltage_pu_max"],
     )
 
+    if report_generator_limits:
+        base_summary["above_p_max_mw"] = _generator_excess(base_network) if base_summary["converged"] else None
+
     contingency_summaries: dict[str, Any] = {}
     contingency_violation_total = 0.0
     for contingency in actionspace["contingencies"]:
-        contingency_network = load_or_build_scenario(network_path)
-        apply_actions(contingency_network, validated_actions, actionspace)
+        contingency_network = network.copy()
         contingency_network.lines.at[contingency["component_id"], "active"] = False
         summary = summarize_operating_state(
             contingency_network,
@@ -356,6 +371,8 @@ def evaluate_solution(
             contingency_limits["bus_voltage_pu_min"],
             contingency_limits["bus_voltage_pu_max"],
         )
+        if report_generator_limits:
+            summary["above_p_max_mw"] = _generator_excess(contingency_network) if summary["converged"] else None
         contingency_summaries[contingency["id"]] = summary
         contingency_violation_total += float(summary["violation_score"])
 
@@ -377,6 +394,13 @@ def evaluate_solution(
         },
         "ranking_rule": "Primary: lower remaining_violation_score. Secondary: lower action_cost.",
     }
+
+
+def _generator_excess(network: pypsa.Network) -> dict[str, float]:
+    """Report MW above static active-power limits at the scored snapshot."""
+    limits = network.generators.p_nom * network.generators.p_max_pu
+    excess = network.generators_t.p.iloc[0] - limits
+    return excess[excess > 1e-6].round(6).to_dict()
 
 
 def compute_action_cost(
