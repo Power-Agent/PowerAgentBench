@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "task_id": "steady_contingency_overload_decision",
+  "cost_unit": "AC inspection",
+  "costs": {
+    "inspect": 1,
+    "submit": 0
+  },
+  "budget": {
+    "note": "One batch of distinct IDs. The default cap equals the number of trios in the selected panel. A malformed, duplicated or over-budget request is rejected before any solve. DC estimates are free. The offline score file alone cannot establish external compute usage."
+  }
+}

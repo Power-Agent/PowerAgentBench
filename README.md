@@ -14,6 +14,7 @@ Benchmarks are grouped into two categories and named after the task the agent pe
 |---|---|---|---|---|
 | [`n1_mitigation`](benchmarks/steady/n1_mitigation/) | Remove base-case and N-1 violations on a stressed IEEE 39-bus case at the lowest action cost | Solution file | PyPSA | `remaining_violation_score` (lower is better) |
 | [`n2_contingency_search`](benchmarks/steady/n2_contingency_search/) | Find the most severe N-2 outage pairs under a limited validation budget, report them with evidence, optionally mitigate | Tool loop | Built-in DC power flow | `validated_top20_recall` (higher is better) |
+| [`contingency_overload_decision`](benchmarks/steady/contingency_overload_decision/) | Detect a monitored line overload after redispatch and preserve the decision under generator-row permutation | Agent harness or solution file | PYPOWER AC | `correct_flip_rate` (higher is better) |
 | [`powerflow_restoration`](benchmarks/steady/powerflow_restoration/) | **RestoreBench.** Restore AC power-flow convergence on IEEE 118-bus and PEGASE 89-bus snapshots within ten reactive-control maneuvers | Agent harness or standalone scorer | pandapower | `success_rate` (higher is better) |
 
 ### Dynamic

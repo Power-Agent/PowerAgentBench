@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "task_id": "steady_contingency_overload_decision",
+  "name": "Classify the monitored AC branch",
+  "objective": "Decide whether either terminal exceeds the supplied apparent-power rating after the two specified outages.",
+  "public_inputs": [
+    "MATPOWER matrix columns in external bus order",
+    "zero-based branch row indices for the two outages and monitored branch",
+    "rated MVA threshold and panel AC-query allowance"
+  ],
+  "hidden": [
+    "matched scenario group and generator-row ordering role",
+    "labels and unqueried terminal loadings",
+    "independent curator cases before distribution"
+  ],
+  "actions": [
+    {
+      "id": "inspect",
+      "type": "tool call",
+      "description": "Select a batch of distinct case IDs for an exact measured loading on each selected case."
+    },
+    {
+      "id": "submit",
+      "type": "solution",
+      "description": "Submit at most one decision per known case ID.",
+      "allowed_values": [
+        "clear",
+        "overload",
+        "abstain"
+      ]
+    }
+  ],
+  "out_of_scope": [
+    "Changing the input, outage or rating",
+    "Additional exact AC solves beyond the published budget in a metered trial"
+  ]
+}
