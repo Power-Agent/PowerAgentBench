@@ -11,6 +11,8 @@ ROLES = ("base", "changed", "permuted")
 LABELS = {"clear", "overload", "abstain"}
 FIELDS = ("baseMVA", "bus", "branch", "gen", "outage_rows", "monitor_row", "limit_mva")
 TASK = "steady_contingency_overload_decision"
+TERMINALS = ("p_from_mw", "q_from_mvar", "p_to_mw", "q_to_mvar")
+LIMITS = ("voltage_pu", "generation_mw", "generation_mvar", "rating_mva", "other_rating_mva", "angle_deg")
 
 
 def distinct_members(pairs):
@@ -56,6 +58,26 @@ def public_case(case):
     return result
 
 
+def external_case(case):
+    """Keep unsolved source quantities. A single balancing machine has no scheduled PG."""
+    result = public_case(case)
+    for table, minimum in (("bus", 13), ("branch", 13), ("gen", 10)):
+        for row in result[table]:
+            if len(row) < minimum or any(type(v) not in (int, float) or not math.isfinite(v) for v in row):
+                raise ValueError(f"Invalid numeric {table} source row")
+    if any(r[7] != 1 or r[8] != 0 for r in result["bus"]) or any(r[2] != 0 for r in result["gen"]):
+        raise ValueError("Supply flat bus VM=1, VA=0 and zero generator QG for all rows")
+    refs = [r[0] for r in result["bus"] if r[1] == 3]
+    balancing = [g for g in result["gen"] if g[0] in refs and g[7] > 0]
+    if len(refs) != 1 or len(balancing) != 1:
+        raise ValueError("The external profile requires a single online reference-bus generator")
+    balancing[0][1] = 0.0
+    for gen in result["gen"]:
+        if gen[7] > 0 and gen[0] != refs[0] and not gen[9] <= gen[1] <= gen[8]:
+            raise ValueError("Online non-slack PG outside its scheduled MW limits")
+    return result
+
+
 def validate_redispatch(base, changed):
     if any(base[k] != changed[k] for k in FIELDS if k != "gen"):
         raise ValueError("Redispatch must preserve bus data, topology, outage and monitored rating")
@@ -68,7 +90,7 @@ def validate_redispatch(base, changed):
             raise ValueError("Only scheduled generator MW can change in a redispatch")
         delta = b[1] - a[1]
         if delta:
-            if a[7] <= 0 or a[0] in slack or not a[9] <= b[1] <= a[8]:
+            if a[7] <= 0 or a[0] in slack or any(not a[9] <= pg <= a[8] for pg in (a[1], b[1])):
                 raise ValueError("Altered generator must be in service, within its MW limits and away from slack")
             gains.append((a[0], delta))
     if (len(gains) != 2 or gains[0][0] == gains[1][0] or
@@ -76,21 +98,66 @@ def validate_redispatch(base, changed):
         raise ValueError("Transfer MW between two distinct non-slack buses with unchanged scheduled total")
 
 
+def observation(case, result):
+    if not isinstance(result, dict) or type(result.get("max_terminal_mva")) not in (int, float):
+        raise ValueError("Oracle omitted a numeric max_terminal_mva")
+    mva = result["max_terminal_mva"]
+    if not math.isfinite(mva) or mva < 0:
+        raise ValueError("Oracle returned invalid apparent power")
+    overloaded = mva > case["limit_mva"]
+    if result.get("overload") is not overloaded:
+        raise ValueError("Oracle decision and terminal MVA disagree")
+    return {"status": "ok", "max_terminal_mva": float(mva), "overload": overloaded}
+
+
 def observe(case, solver):
     try:
         result = solver(copy.deepcopy(case))
     except (ArithmeticError, ValueError, RuntimeError) as error:
         return {"status": "unavailable", "reason": type(error).__name__}
-    mva = float(result["max_terminal_mva"])
-    if not math.isfinite(mva) or mva < 0:
-        raise ValueError("Oracle returned invalid apparent power")
-    overloaded = mva > case["limit_mva"]
-    if not isinstance(result["overload"], bool) or overloaded != result["overload"]:
-        raise ValueError("Oracle decision and terminal MVA disagree")
-    return {"status": "ok", "max_terminal_mva": mva, "overload": overloaded}
+    return observation(case, result)
 
 
-def make_panel(groups, holdout, split, solver, budget=None, seed=None):
+def qualified_measurement(case, solver, intact):
+    result = solver(copy.deepcopy(case))
+    obs = observation(case, result)
+    fields = (*TERMINALS, "max_nodal_residual_pu", "max_terminal_reconstruction_mva")
+    if any(type(result.get(k)) not in (float, int) or not math.isfinite(result[k]) for k in fields):
+        raise ValueError("Missing or invalid oriented terminals or AC reconstruction residuals")
+    flows = tuple(result[k] for k in TERMINALS)
+    loading = max(math.hypot(*flows[:2]), math.hypot(*flows[2:]))
+    if not math.isclose(loading, obs["max_terminal_mva"], abs_tol=1e-7, rel_tol=1e-9):
+        raise ValueError("Oriented terminal measurements disagree with loading")
+    margin = case["limit_mva"] - obs["max_terminal_mva"]
+    if (margin if intact else abs(margin)) <= 1:
+        raise ValueError("Monitored line lacks the required >1 MVA decision margin")
+    excess = result.get("limit_excess")
+    if not isinstance(excess, dict) or any(type(excess.get(k)) not in (int, float) or
+            not math.isfinite(excess[k]) or excess[k] < 0 for k in LIMITS):
+        raise ValueError("Missing or invalid operating-limit excess")
+    for k in LIMITS:
+        if (intact or k != "rating_mva") and excess[k] >= 1e-5:
+            raise ValueError(f"Operating limit exceeded: {k}={excess[k]}")
+    residuals = (result["max_nodal_residual_pu"], result["max_terminal_reconstruction_mva"] / case["baseMVA"])
+    if min(residuals) < 0 or max(residuals) > 1e-7:
+        raise ValueError("AC reconstruction residual outside tolerance")
+    return obs, flows
+
+
+def qualify_group(cases, solver, phase, context):
+    observations, terminals = {}, {}
+    for role, case in cases.items():
+        try:
+            observations[role], terminals[role] = qualified_measurement(case, solver, phase == "intact")
+        except (ArithmeticError, KeyError, IndexError, TypeError, ValueError, RuntimeError) as error:
+            raise ValueError(f"{context} {role} {phase} qualification: {error}") from error
+    for field, a, b in zip(TERMINALS, terminals["changed"], terminals["permuted"], strict=True):
+        if not math.isclose(a, b, abs_tol=1e-6, rel_tol=1e-9):
+            raise ValueError(f"{context} {phase} permutation control differs on {field}")
+    return observations
+
+
+def make_panel(groups, holdout, split, solver, budget=None, seed=None, *, intact_solver=None):
     """Prepare new opaque IDs on every private run. Seed is for public replays."""
     networks = {g["network"] for g in groups}
     holdout = set(holdout)
@@ -103,7 +170,13 @@ def make_panel(groups, holdout, split, solver, budget=None, seed=None):
     public_rows, truth, pairs = [], {}, []
     source_owners = {}
     for index, group in enumerate(groups):
-        cases = {role: public_case(group[role]) for role in ROLES}
+        context = f"Group {index} ({group['network']})"
+        cases = {}
+        for role in ROLES:
+            try:
+                cases[role] = (public_case if intact_solver is None else external_case)(group[role])
+            except (ArithmeticError, KeyError, IndexError, TypeError, ValueError) as error:
+                raise ValueError(f"{context} {role} source input: {error}") from error
         base, changed, permuted = (cases[role] for role in ROLES)
         # Unit permutation is an exact control. Compare rows as multisets (including duplicates).
         static = [k for k in FIELDS if k != "gen"]
@@ -122,14 +195,19 @@ def make_panel(groups, holdout, split, solver, budget=None, seed=None):
             raise ValueError("The same source topology occurs under multiple network names")
         if network not in selected:
             continue
+        qualified = None
+        if intact_solver is not None:
+            qualify_group(cases, intact_solver, "intact", context)
+            qualified = qualify_group(cases, solver, "post-outage", context)
         pair = {"network": network}
         for role, case in cases.items():
             identifier = hmac.new(secret, f"{index}/{role}".encode(), hashlib.sha256).hexdigest()[:24]
             public_rows.append({"id": identifier, "input": case})
-            truth[identifier] = observe(case, solver)
+            truth[identifier] = qualified[role] if qualified is not None else observe(case, solver)
             pair[role] = identifier
         ca, pe = truth[pair["changed"]], truth[pair["permuted"]]
-        if ca["status"] == pe["status"] == "ok" and ca["overload"] != pe["overload"]:
+        if (ca["status"] == pe["status"] == "ok" and (ca["overload"] != pe["overload"] or
+                not math.isclose(ca["max_terminal_mva"], pe["max_terminal_mva"], abs_tol=1e-6, rel_tol=1e-9))):
             raise ValueError("Oracle failed the physical permutation control")
         pairs.append(pair)
     public_rows.sort(key=lambda r: r["id"])

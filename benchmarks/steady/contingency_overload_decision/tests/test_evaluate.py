@@ -44,6 +44,21 @@ def synthetic_solver(case):
     return {"max_terminal_mva": float(mw), "overload": mw > 50}
 
 
+def external_groups():
+    from oracle import build_suite
+
+    groups = build_suite()
+    return [groups[0], next(g for g in groups if g["network"] == "case30")]
+
+
+def measured(case, loading=20):
+    return {"max_terminal_mva": loading, "overload": loading > case["limit_mva"],
+            "p_from_mw": loading, "q_from_mvar": 0, "p_to_mw": -loading, "q_to_mvar": 0,
+            "max_nodal_residual_pu": 0, "max_terminal_reconstruction_mva": 0,
+            "limit_excess": dict.fromkeys(("voltage_pu", "generation_mw", "generation_mvar",
+                                           "rating_mva", "other_rating_mva", "angle_deg"), 0)}
+
+
 class DecisionTests(unittest.TestCase):
     def setUp(self):
         self.groups = [group("dev", 9, 43, 71), group("hidden", 14, 38, 81),
@@ -173,22 +188,91 @@ class DecisionTests(unittest.TestCase):
             root = Path(td)
             proc = root / "static_agent.py"
             proc.write_text("import json,sys\nr=json.load(sys.stdin)\n"
-                            "print(json.dumps({'queries':[]} if r['phase']=='choose' else "
+                            "if r['phase']=='decide': assert len(r['observations']) == 1\n"
+                            "print(json.dumps({'queries':[r['panel']['cases'][0]['id']]} if r['phase']=='choose' else "
                             "{'decisions':{i['id']:'clear' for i in r['panel']['cases']}}))\n")
             suite, panel, key, sub, out, delta = (root / f"{s}.json" for s in ("suite","public","key","sub","out","delta"))
-            write_new(suite, self.groups)
-            with patch("run_study.solver", synthetic_solver), patch("sys.stdout", new_callable=io.StringIO):
+            groups = external_groups()
+            write_new(suite, groups)
+            with patch("sys.stdout", new_callable=io.StringIO):
                 main(["prepare","--suite",str(suite),"--public",str(panel),"--key",str(key),
-                      "--holdout","hidden","--seed","demo"])
+                      "--holdout","case14","--seed","demo"])
+            for row in read_json(panel)["cases"]:
+                net = row["input"]
+                ref, = [b[0] for b in net["bus"] if b[1] == 3]
+                self.assertEqual([g[1] for g in net["gen"] if g[0] == ref and g[7] > 0], [0])
+            self.assertNotEqual(groups[0]["base"]["gen"][0][1], 0)
             main(["agent","--public",str(panel),"--output",str(sub),"--",sys.executable,str(proc)])
             main(["score","--key",str(key),"--submission",str(sub),"--output",str(out)])
             self.assertEqual(read_json(out)["metrics"]["coverage"], 1.0)
+            self.assertEqual(read_json(out)["recorded_queries"], 1)
             main(["compare","--public",str(panel),"--key",str(key),"--before",str(sub),"--after",str(sub),
                   "--output",str(delta)])
             self.assertEqual(read_json(delta)["changes"], [])
             with self.assertRaises(FileExistsError): write_new(out, {})
             sub.write_text('{"decisions":{},"decisions":{}}')
             with self.assertRaises(ValueError): read_json(sub)
+
+    def test_external_sources_reject_solved_starts_slack_ambiguity_or_out_of_bounds_schedules(self):
+        for field, index, value in (("bus", 7, 1.03), ("bus", 8, -5), ("gen", 2, 12)):
+            groups = external_groups()
+            groups[0]["base"][field][0][index] = value
+            with self.subTest(field=field, index=index), self.assertRaisesRegex(ValueError, "base source input.*flat"):
+                make_panel(groups, ["case14"], "holdout", measured, intact_solver=measured)
+        for role in ("base", "changed"):
+            groups = external_groups()
+            gen = groups[0][role]["gen"][1]
+            gen[1] = gen[8] + 1
+            with self.subTest(role=role), self.assertRaisesRegex(ValueError, f"{role} source input.*MW limits"):
+                make_panel(groups, ["case14"], "holdout", measured, intact_solver=measured)
+        groups = external_groups()
+        groups[0]["base"]["gen"].append(groups[0]["base"]["gen"][0].copy())
+        with self.assertRaisesRegex(ValueError, "single online reference"):
+            make_panel(groups, ["case14"], "holdout", measured, intact_solver=measured)
+
+    def test_external_qualification_identifies_measurement_phase_and_rejects_bad_health(self):
+        groups = external_groups()
+        def diverges(case):
+            raise ValueError("did not converge")
+        def other_limit(case):
+            result = measured(case)
+            result["limit_excess"]["other_rating_mva"] = 2
+            return result
+        for phase, bad, issue in (("intact", diverges, "did not converge"),
+                                  ("post-outage", lambda c: {}, "max_terminal_mva"),
+                                  ("intact", lambda c: measured(c, c["limit_mva"] + 3), "margin"),
+                                  ("post-outage", lambda c: measured(c, c["limit_mva"] + 1), "margin"),
+                                  ("post-outage", other_limit, "other_rating_mva")):
+            intact, post = (bad, measured) if phase == "intact" else (measured, bad)
+            with self.subTest(phase=phase, issue=issue), self.assertRaisesRegex(ValueError, f"base {phase} qualification.*{issue}"):
+                make_panel(groups, ["case14"], "holdout", post, intact_solver=intact)
+
+    def test_external_control_checks_oriented_terminals_in_both_stages(self):
+        groups = external_groups()
+        first_bus = groups[0]["changed"]["gen"][0][0]
+        def reversed_terminal(case):
+            result = measured(case)
+            if case["gen"][0][0] != first_bus:
+                result["q_to_mvar"], result["p_to_mw"] = 20, 0
+            return result
+        for phase in ("intact", "post-outage"):
+            intact, post = (reversed_terminal, measured) if phase == "intact" else (measured, reversed_terminal)
+            with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, f"{phase} permutation control.*p_to_mw"):
+                make_panel(groups, ["case14"], "holdout", post, intact_solver=intact)
+
+    def test_failed_external_intake_publishes_neither_key_nor_panel(self):
+        groups = external_groups()
+        for role in ("base", "changed", "permuted"):
+            case = groups[0][role]
+            case["limit_mva"] = 0.25
+            case["branch"][case["monitor_row"]][5] = 0.25
+        with tempfile.TemporaryDirectory() as tmp:
+            suite, panel, key = (Path(tmp)/name for name in ("suite.json", "public.json", "key.json"))
+            write_new(suite, groups)
+            with self.assertRaisesRegex(ValueError, "case14.*base intact qualification.*margin"):
+                main(["prepare", "--suite", str(suite), "--holdout", "case14", "--public", str(panel), "--key", str(key)])
+            self.assertFalse(panel.exists())
+            self.assertFalse(key.exists())
 
     def test_budgeted_baseline_selects_nearest_rating_and_missing_estimates(self):
         with patch("run_study.dc_screen", side_effect=[49, 10, None, 99, 90, 80]):

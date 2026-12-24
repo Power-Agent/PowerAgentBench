@@ -67,6 +67,11 @@ def solver(case):
     return oracle.solve(case)
 
 
+def intact_solver(case):
+    import oracle
+    return oracle.intact(case)
+
+
 def run_baseline(panel, method, solve_fn=solver):
     decisions, queries = screen_panel(panel, method)
     observed = inspect_cases(panel, queries, solve_fn)
@@ -151,7 +156,8 @@ def main(argv=None):
         else:
             import oracle
             groups = oracle.build_suite()
-        panel, key = make_panel(groups, args.holdout, args.split, solver, args.budget, args.seed)
+        panel, key = make_panel(groups, args.holdout, args.split, solver, args.budget, args.seed,
+                                intact_solver=intact_solver if args.suite else None)
         write_new(args.key, key)
         try:
             write_new(args.public, panel)
