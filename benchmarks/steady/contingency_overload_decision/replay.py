@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from evaluate import TASK, compare, make_panel, score
 from oracle import build_suite, solve
 from run_study import run_baseline
+import terminal_controls
 
 
 METHODS = ("empty", "fixed", "intact-dc", "dc", "budgeted")
@@ -53,6 +54,12 @@ def replay(output):
               "holdout_networks": list(HOLDOUT), "public_replay_seed": SEED,
               "do_nothing": "empty", "panels": panels}
     write_json(output / "baseline_summary.json", result)
+    terminal_panel, terminal_key = terminal_controls.prepare()
+    folder = output / "terminal-controls"
+    folder.mkdir()
+    write_json(folder / "public.json", terminal_panel)
+    write_json(folder / "key.json", terminal_key)
+    write_json(folder / "end-rules.json", terminal_controls.compare_end_rules(terminal_key))
     return result
 
 

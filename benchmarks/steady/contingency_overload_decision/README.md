@@ -55,6 +55,22 @@ Before writing either file, the evaluator solves all three cases of every select
 
 ## Interpreting scores
 
+The normal replay also writes `terminal-controls/`. This separate public diagnostic uses
+two physical states, each at three illustrative ratings. In PYPOWER case39, after outages
+of source rows 0 and 2, row 5 carries about 45.78/59.40 MVA. The 50 MVA decision depends on
+the receiving end. In the 14-bus state with outages 3 and 12, row 2 carries about
+71.98/69.93 MVA. The 71 MVA decision depends on the sending end. Each state also has
+a both-overloaded and a both-clear rating. These are thermal-decision controls only.
+The 39-bus state has other operating-limit violations. The contributor's PowerSkills fixture replay
+uses native line row 4 for this same physical line. The 14-bus reference is native MATPOWER.
+The original 48 observations form a separate redispatch and representation benchmark.
+
+Use the public file with the normal `run_study.py agent` or `baseline` command. Score that
+submission using `python terminal_controls.py terminal-controls/key.json submission.json`.
+The replay also scores sending-only, receiving-only and two-end rules given exact terminal
+measurements. These diagnostic rules have different information from the budgeted participants.
+An omitted answer remains in the denominator.
+
 The scorer reports correct flips, correct unchanged pairs, correct and consistent row-order controls, missed overloads, false alarms, missing answers, abstentions and unavailable oracle outcomes. Unanswered assessed cases remain in the denominator of overall accuracy and eligible pair scores. An abstention is counted separately from a false alarm or an explicit incorrect clearance. A rate with no eligible cases is undefined. The two redispatch decisions and the row-order control in a group are related observations. The public panel is intentionally balanced and small. Its rates do not estimate operational failure prevalence.
 
 The compare command includes each changed prediction, its oracle observation, input digest and exact input. It distinguishes regressions, improvements and changes for which neither prediction establishes an improvement. Use the same public panel and key across revisions.
