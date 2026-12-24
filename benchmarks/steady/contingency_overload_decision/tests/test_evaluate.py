@@ -113,6 +113,32 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual((res["cases"], res["oracle_unavailable"], res["unassessed_order_pairs"]), (6, 6, 2))
         self.assertIsNone(res["correct_flip_rate"])
         self.assertIsNone(res["coverage"])
+        self.assertEqual(res["unavailable_missing"], 6)
+
+    def test_decisions_on_unavailable_rows_are_visible_but_ungraded(self):
+        def partial_solver(case):
+            measured = synthetic_solver(case)
+            if measured["max_terminal_mva"] != 81:
+                raise ValueError("no reference measurement")
+            return measured
+
+        panel, key = make_panel(self.groups, ["hidden"], "holdout", partial_solver, seed="partial")
+        unavailable = [i for i, row in key["truth"].items() if row["status"] == "unavailable"]
+        assessed = [i for i in key["truth"] if i not in unavailable]
+        self.assertEqual((len(unavailable), len(assessed)), (4, 2))
+        decisions = {assessed[0]: "overload", assessed[1]: "clear"}
+        unchanged = score(key, {"panel_id": panel["panel_id"], "decisions": decisions})["metrics"]
+        decisions.update(zip(unavailable[:3], ("clear", "overload", "abstain")))
+        result = score(key, {"panel_id": panel["panel_id"], "decisions": decisions})
+        counts = result["metrics"]
+        self.assertEqual(result["by_network"]["hidden"], counts)
+        for choice in ("clear", "overload", "abstain", "missing"):
+            self.assertEqual(counts["unavailable_" + choice], 1)
+        self.assertEqual(counts["oracle_unavailable"], 4)
+        self.assertEqual(counts["accuracy_over_all_assessed"], 0.5)
+        for field in unchanged:
+            if not field.startswith("unavailable_"):
+                self.assertEqual(counts[field], unchanged[field], field)
 
     def test_exact_budget_cannot_be_reused_with_unearned_observations(self):
         ids = list(self.oracle)

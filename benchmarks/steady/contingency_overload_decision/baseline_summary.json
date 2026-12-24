@@ -31,6 +31,10 @@
           "correct_order_pairs": 0,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "fixed": {
@@ -49,6 +53,10 @@
           "correct_order_pairs": 4,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "intact-dc": {
@@ -67,6 +75,10 @@
           "correct_order_pairs": 4,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "dc": {
@@ -85,6 +97,10 @@
           "correct_order_pairs": 7,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "budgeted": {
@@ -103,6 +119,10 @@
           "correct_order_pairs": 8,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 8
         }
       }
@@ -130,6 +150,10 @@
           "correct_order_pairs": 0,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "fixed": {
@@ -148,6 +172,10 @@
           "correct_order_pairs": 4,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "intact-dc": {
@@ -166,6 +194,10 @@
           "correct_order_pairs": 4,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "dc": {
@@ -184,6 +216,10 @@
           "correct_order_pairs": 7,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 0
         },
         "budgeted": {
@@ -202,6 +238,10 @@
           "correct_order_pairs": 8,
           "order_pairs": 8,
           "oracle_unavailable": 0,
+          "unavailable_clear": 0,
+          "unavailable_overload": 0,
+          "unavailable_abstain": 0,
+          "unavailable_missing": 0,
           "recorded_queries": 8
         }
       }

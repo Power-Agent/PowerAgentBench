@@ -17,7 +17,8 @@ COUNT_FIELDS = (
     "cases", "correct", "overloads", "clear_cases", "abstentions", "missing",
     "missed_overloads", "false_alarms", "correct_flip_pairs", "flip_pairs",
     "correct_stable_pairs", "stable_pairs", "correct_order_pairs", "order_pairs",
-    "oracle_unavailable",
+    "oracle_unavailable", "unavailable_clear", "unavailable_overload", "unavailable_abstain",
+    "unavailable_missing",
 )
 
 

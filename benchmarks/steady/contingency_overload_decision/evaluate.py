@@ -290,7 +290,8 @@ def ratio(n, d):
 
 
 def metrics(pairs, truth, decisions):
-    counts = dict.fromkeys(("cases", "oracle_unavailable", "assessed_cases", "correct", "abstentions",
+    counts = dict.fromkeys(("cases", "oracle_unavailable", "unavailable_clear", "unavailable_overload",
+                            "unavailable_abstain", "unavailable_missing", "assessed_cases", "correct", "abstentions",
                             "missing", "missed_overloads", "false_alarms", "overloads", "clear_cases",
                             "flip_pairs", "correct_flip_pairs", "stable_pairs", "correct_stable_pairs",
                             "order_pairs", "order_consistent_pairs", "correct_order_pairs",
@@ -304,6 +305,7 @@ def metrics(pairs, truth, decisions):
             choices[role] = p = decisions.get(i, "missing")
             if e == "unavailable":
                 counts["oracle_unavailable"] += 1
+                counts["unavailable_" + p] += 1
                 continue
             counts["assessed_cases"] += 1
             counts["overloads" if e == "overload" else "clear_cases"] += 1
