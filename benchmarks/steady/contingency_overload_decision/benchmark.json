@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "id": "steady/contingency_overload_decision",
+  "task_id": "steady_contingency_overload_decision",
+  "category": "steady",
+  "title": "Contingency overload decisions under redispatch",
+  "summary": "Classify the monitored line after a double outage across redispatch and generator-order controls.",
+  "tags": [
+    "AC power flow",
+    "overload",
+    "paired decisions",
+    "contingency analysis"
+  ],
+  "cases": [
+    "PYPOWER case14",
+    "PYPOWER case30",
+    "PYPOWER case57",
+    "PYPOWER case118"
+  ],
+  "licensed_software": [],
+  "simulator": {
+    "name": "PYPOWER AC Newton power flow",
+    "open_source": true
+  },
+  "interface": "harness",
+  "scoring": {
+    "primary_metric": "correct_flip_rate",
+    "direction": "maximize",
+    "ranking_rule": "Higher share of actual decision flips with both operating points classified correctly. Report ties, counts, coverage, false alarms and missed overloads.",
+    "evaluator": "python run_study.py score --key evaluator-key.json --submission submission.json --output score.json"
+  },
+  "environment": {
+    "python": "3.11 or 3.12",
+    "file": "requirements.txt",
+    "install": "python -m pip install -r requirements.txt"
+  },
+  "tests": {
+    "python": [
+      "3.11",
+      "3.12"
+    ],
+    "install": "python -m pip install -r requirements.txt",
+    "command": "python -m pytest -q && python replay.py --check baseline_summary.json"
+  },
+  "maintainers": [
+    "SufianTA"
+  ]
+}
