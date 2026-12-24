@@ -56,13 +56,13 @@ Before writing either file, the evaluator solves all three cases of every select
 ## Interpreting scores
 
 The normal replay also writes `terminal-controls/`. This separate public diagnostic uses
-two physical states, each at three illustrative ratings. In PYPOWER case39, after outages
-of source rows 0 and 2, row 5 carries about 45.78/59.40 MVA. The 50 MVA decision depends on
+two physical states, each at three illustrative ratings. Branch rows below are zero-based.
+In the PYPOWER case39 branch table, opening rows 0 and 2 leaves row 5 carrying about
+45.78/59.40 MVA. The 50 MVA decision depends on
 the receiving end. In the 14-bus state with outages 3 and 12, row 2 carries about
 71.98/69.93 MVA. The 71 MVA decision depends on the sending end. Each state also has
 a both-overloaded and a both-clear rating. These are thermal-decision controls only.
-The 39-bus state has other operating-limit violations. The contributor's PowerSkills fixture replay
-uses native line row 4 for this same physical line. The 14-bus reference is native MATPOWER.
+The 39-bus state has other operating-limit violations. The 14-bus reference is native MATPOWER.
 The original 48 observations form a separate redispatch and representation benchmark.
 
 Use the public file with the normal `run_study.py agent` or `baseline` command. Score that
@@ -75,7 +75,7 @@ The scorer reports correct flips, correct unchanged pairs, correct and consisten
 
 When the reference solver cannot assess a case, the report counts the participant's response in one of four fields: `unavailable_clear`, `unavailable_overload`, `unavailable_abstain`, or `unavailable_missing`. Their sum is `oracle_unavailable`. These four counts describe participant behavior. Only rows with a reference verdict contribute to accuracy or coverage.
 
-An internal synthetic holdout across seven unseen network families contained 95 ordinary groups and 25 stress groups. Dispatch reversed the reference verdict in 2 of the ordinary groups and 7 of the stress groups. Post-outage DC used zero evaluator queries and matched both frozen AI-authored programs on all 285 ordinary and 75 stress observations. Each group contributed two dispatches and one generator-order repeat. The admission margin above excludes cases within 1 MVA of the rating. This trial measures performance on admitted cases. [Holdout results](https://github.com/SufianTA/PowerAgentBench/actions/runs/51561530370)
+An internal synthetic holdout across seven unseen network families contained 95 ordinary groups and 25 stress groups. Dispatch reversed the reference verdict in 2 of the ordinary groups and 7 of the stress groups. Post-outage DC used zero evaluator queries. It tied with both frozen AI-authored programs across the 285 ordinary and 75 stress observations. Each group contributed two dispatches and one generator-order repeat. The admission margin above excludes cases within 1 MVA of the rating. This trial measures performance on admitted cases. [Holdout results](https://github.com/SufianTA/PowerAgentBench/actions/runs/51561530370)
 
 A separate study used published ratings on three systems. Of 72 observations, 63 had a reference verdict, and no sampled dispatch pair reversed it. On the nine unavailable cases, the always-clear baseline declared all nine clear, while post-outage DC, the budgeted method and the frozen policy each abstained on all nine. Those responses have no accuracy grade. The harness counts requests to its own evaluator. Local calculations on the supplied network are unmetered. [Source-rated results](https://github.com/SufianTA/PowerAgentBench/actions/runs/51555899740)
 
