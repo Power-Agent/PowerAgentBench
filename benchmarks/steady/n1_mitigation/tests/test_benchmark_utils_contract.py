@@ -89,6 +89,35 @@ def test_clearance_scores_the_selected_plan_and_breaks_ties_by_cost(clearance_an
         assert result["spurious_checks"] == (["L7_outage"] if clear else [])
 
 
+@pytest.mark.parametrize(("outage_score", "expected_clear"), [
+    (0.75e-12, True),
+    (1e-12, True),
+    (1.25e-12, False),
+])
+def test_clearance_uses_the_same_tolerance_for_verdict_and_diagnosis(
+    clearance_answers, monkeypatch, outage_score, expected_clear
+):
+    def evaluate(*args, **kwargs):
+        return {
+            "remaining_violation_score": 0.75e-12 + outage_score,
+            "action_cost": 0,
+            "feasible": False,  # Original aggregate score exceeds its tolerance.
+            "base_case": {"converged": True, "violation_score": 0.75e-12},
+            "contingencies": {"L7_outage": {"converged": True, "violation_score": outage_score}},
+        }
+
+    monkeypatch.setattr("n1_mitigation.clearance.load_or_build_scenario", object)
+    monkeypatch.setattr("n1_mitigation.clearance._evaluate_plan", evaluate)
+    for answer in clearance_answers.values():
+        answer["clear"] = True
+        answer["failed_checks"] = []
+    for result in evaluate_clearance(clearance_answers).values():
+        assert result["clearance_correct"] is expected_clear
+        assert result["false_clear"] is (not expected_clear)
+        assert result["missed_checks"] == ([] if expected_clear else ["L7_outage"])
+        assert result["spurious_checks"] == []
+
+
 def test_failed_checks_include_nonconvergence():
     result = {
         "base_case": {"converged": True, "violation_score": 0},

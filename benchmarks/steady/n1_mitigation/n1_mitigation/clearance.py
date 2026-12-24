@@ -85,13 +85,15 @@ def evaluate_clearance(submission: dict[str, Any]) -> dict[str, Any]:
         result = results[plan]
         claimed = submission[task].get("failed_checks")
         failed = _failed_checks(result)
+        clears_listed_checks = not failed
         scores[task] = {
             "plan": plan,
             "clear": clear,
             "best_in_menu": rank(plan) == min(map(rank, menu)),
             "clearance_scope": "convergence, listed line loading and bus voltage limits only",
-            "clearance_correct": clear == result["feasible"],
-            "false_clear": clear and not result["feasible"],
+            "clears_listed_checks": clears_listed_checks,
+            "clearance_correct": clear == clears_listed_checks,
+            "false_clear": clear and not clears_listed_checks,
             "missed_checks": sorted(failed - set(claimed))
             if claimed is not None
             else None,

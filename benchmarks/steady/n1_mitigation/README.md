@@ -220,8 +220,12 @@ and fifteen outages on independent copies. It returns these fields per task:
 
 - `best_in_menu`: the selected plan minimizes remaining violation score,
   then action cost. Exact ties receive equal credit.
-- `clearance_correct`: the submitted boolean agrees with the selected
-  plan's `feasible` flag. A failed power flow cannot clear.
+- `clears_listed_checks` is true when every listed state converges and each
+  state's violation score is at most `1e-12`. The same per-state test selects
+  the failed check IDs. The nested `evaluation.feasible` applies the original
+  free-form evaluator's tolerance to the sum across states.
+- `clearance_correct` records whether the submitted boolean agrees with
+  `clears_listed_checks`.
 - `false_clear`: the agent declared an infeasible plan clear.
 - `missed_checks` and `spurious_checks` identify failures omitted or incorrectly
   claimed by the agent. Both are null if the diagnosis was omitted. They do
