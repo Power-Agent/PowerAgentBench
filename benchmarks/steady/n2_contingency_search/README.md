@@ -256,6 +256,54 @@ A higher AUC can reflect more total discovered severity, earlier discovery, or b
 
 For aggregate outputs, distinguish the per-case metric names above from their corresponding `_mean` and `_std` columns. The metric catalogue is descriptive rather than an exhaustive listing of every field returned by `score_agent()`.
 
+### Discovery by connectivity
+
+An outage that separates the grid can dominate the global severity ranking.
+To check whether a search also finds severe outages that leave the grid
+connected, run the scripted baselines with an additional report:
+
+```bash
+python scripts/run_steady_n2_baselines.py --connectivity-report --cases 8 --random-trials 1
+```
+
+`connectivity_per_case.csv` has one row per seed, agent and trial. The
+evaluator groups outages by the number of components left after removing
+the specified branches. An electrically balanced island still counts as
+separation. No group labels or oracle scores are sent to agents.
+
+The `islanding` group has two disjoint subgroups. In `with_bridge`, at
+least one branch would disconnect the network on its own. In `pair_only`,
+the two branches must fail together. On the connected case39 network the
+1,035 pairs comprise 562 connected pairs, 440 with a bridge and 33 that
+separate only together. Add the two subgroups to recover the islanding
+count. Their top lists are ranked independently.
+
+For each group the report counts candidates,
+entries in the global top list, unique pre-action validations and hits
+within the group's own top list. Each list takes up to `--report-k` cases
+in descending oracle severity, preserving candidate order on ties.
+`*_top_recall` divides hits by the group's actual top-list size. It is
+blank for an empty group. A hit requires validation, even if the case
+never appears in the final report. The field
+`global_top_reported_validated` counts global targets that were both
+validated and reported.
+
+The `*_top_cutoff_size` columns count all eligible candidates with the exact
+severity of the last slot (zero for an empty list, one for a unique cutoff).
+`global_top_reported_validated_min/max` give the smallest and largest possible
+global hit counts over all ways of filling tied slots. Each group's
+`*_top_found_min/max` gives the same bounds for validations within that
+group. Divide by the corresponding nonzero `*_top_count` for recall bounds.
+The original hit and recall columns retain their candidate-order tie rule.
+
+The additional **Component imbalance** row ranks outages by the sum
+of absolute net injections across the remaining components, using the
+scripted agent's grid data before validation. It validates up to
+`--budget` candidates and reports the most severe validated cases.
+This diagnostic uses the same seeds and DC solver as the existing
+baselines. It requires no model service or additional packages and
+leaves the two baseline CSVs unchanged.
+
 ## Result Files
 
 Typical baseline outputs:

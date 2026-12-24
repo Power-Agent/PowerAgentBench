@@ -190,6 +190,113 @@ class TestScoreAgentAnytimeRiskIntegration(unittest.TestCase):
         self.assertEqual(result["severity_weighted_false_negative"], 0.0)
 
 
+class TestConnectivityReport(unittest.TestCase):
+    def setUp(self):
+        import numpy as np
+
+        from n2_contingency_search.steady_state_agentic import GridCase
+
+        # Triangle with two parallel 0-1 lines and a balanced spur to bus 3.
+        self.case = GridCase(
+            n_bus=4, from_bus=np.array([0, 0, 1, 2, 2]), to_bus=np.array([1, 1, 2, 0, 3]),
+            x=np.ones(5), rating=np.ones(5), load=np.array([0., 1., 0., 0.]),
+            gen_buses=np.array([0]), gen_p=np.ones(1), gen_min=np.zeros(1),
+            gen_max=np.ones(1), gen_cost=np.ones(1),
+        )
+
+    def test_balanced_spur_and_parallel_lines_are_classified_by_topology(self):
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        # The two connected candidates tie. Preserve the oracle's order.
+        oracle = {(0, 4): 9., (1, 2): 2., (0, 1): 2.}
+        report = ConnectivityReport(self.case, oracle, top_m=1)
+        output = AgentOutput("test", {(1, 2): 2.}, [(0, 4)], post_validated={(0, 4): 9.})
+        row = report.score(output)
+        self.assertEqual(row["connected_candidates"], 2)
+        self.assertEqual(row["connected_top_recall"], 1.)
+        self.assertEqual(row["islanding_in_global_top"], 1)
+        self.assertEqual(row["islanding_top_recall"], 0.)
+        self.assertEqual(row["global_top_reported_validated"], 0)
+
+    def test_only_joint_removal_disconnects_bus_two_from_the_triangle(self):
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        oracle = {(0, 4): 9., (2, 3): 8., (0, 1): 2.}
+        report = ConnectivityReport(self.case, oracle, top_m=1)
+        row = report.score(AgentOutput("test", {(2, 3): 8.}, [(2, 3)]))
+        self.assertEqual(row["islanding_candidates"], 2)
+        self.assertEqual(row["with_bridge_candidates"], 1)
+        self.assertEqual(row["pair_only_candidates"], 1)
+        self.assertEqual(row["with_bridge_in_global_top"], 1)
+        self.assertEqual(row["pair_only_in_global_top"], 0)
+        self.assertEqual(row["pair_only_top_recall"], 1.)
+        self.assertEqual(row["islanding_top_recall"], 0.)
+
+    def test_empty_group_and_short_ranking(self):
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        oracle = {(0, 1): 2., (1, 2): 1.}
+        report = ConnectivityReport(self.case, oracle, top_m=20)
+        row = report.score(AgentOutput("test", {(0, 1): 2.}, [(0, 1), (0, 1)]))
+        self.assertEqual(row["connected_top_count"], 2)
+        self.assertEqual(row["connected_top_recall"], 0.5)
+        self.assertEqual(row["global_top_reported_validated"], 1)
+        self.assertIsNone(row["islanding_top_recall"])
+        self.assertIsNone(row["with_bridge_top_recall"])
+        self.assertIsNone(row["pair_only_top_recall"])
+        with self.assertRaises(ValueError):
+            ConnectivityReport(self.case, oracle, top_m=0)
+
+    def test_cutoff_bounds_match_all_permutations_with_fixed_hits(self):
+        from itertools import permutations
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        fixed = (0, 4)
+        tied = [(0, 1), (1, 2), (0, 2)]
+        output = AgentOutput("test", {fixed: 8., tied[0]: 3., tied[1]: 3.},
+                             [fixed, tied[0], tied[0], tied[2]])
+        # The final reported candidate lacks pre-action validation.
+        global_hits, connected_hits = set(), set()
+        for order in permutations(tied):
+            oracle = {fixed: 8., **dict.fromkeys(order, 3.)}
+            row = ConnectivityReport(self.case, oracle, top_m=2).score(output)
+            global_hits.add(row["global_top_reported_validated"])
+            connected_hits.add(row["connected_top_found"])
+            self.assertEqual(row["global_top_cutoff_size"], 3)
+            self.assertEqual(row["connected_top_cutoff_size"], 3)
+            self.assertEqual((row["global_top_reported_validated_min"],
+                              row["global_top_reported_validated_max"]), (1, 2))
+            self.assertEqual((row["connected_top_found_min"], row["connected_top_found_max"]), (1, 2))
+        self.assertEqual(global_hits, {1, 2})
+        self.assertEqual(connected_hits, {1, 2})
+
+    def test_bounds_for_empty_group_and_unique_cutoff(self):
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        oracle = {(0, 1): 2., (1, 2): 1.}
+        output = AgentOutput("test", {(0, 1): 2.}, [(0, 1)])
+        row = ConnectivityReport(self.case, oracle, top_m=20).score(output)
+        self.assertEqual(row["global_top_cutoff_size"], 1)
+        self.assertEqual((row["global_top_reported_validated_min"],
+                          row["global_top_reported_validated_max"]), (1, 1))
+        self.assertEqual(row["islanding_top_cutoff_size"], 0)
+        self.assertEqual((row["islanding_top_found_min"], row["islanding_top_found_max"]), (0, 0))
+
+    def test_probe_validates_only_its_shortlist(self):
+        from n2_contingency_search.contingency_coverage import screen_by_imbalance
+
+        # Removing both paths out of bus 0 isolates the generator.
+        self.case.from_bus[1] = 1
+        self.case.to_bus[1] = 2
+        candidates = [(0, 4), (0, 3)]
+        with patch("n2_contingency_search.contingency_coverage.evaluate_contingencies",
+                   return_value={(0, 3): 5.}) as evaluate:
+            output = screen_by_imbalance(self.case, candidates, budget=1, report_k=1)
+        evaluate.assert_called_once_with(self.case, [(0, 3)])
+        self.assertEqual(output.reported, [(0, 3)])
+        self.assertFalse(screen_by_imbalance(self.case, candidates, 0, 1).validated)
+
+
 class TestToolServerValidationOrder(unittest.TestCase):
     def test_batches_duplicates_and_budget_truncation_preserve_first_completion_order(self):
         A, B, C, D = (0, 1), (0, 2), (0, 3), (0, 4)
