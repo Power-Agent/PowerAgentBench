@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from itertools import islice
 
 from n2_contingency_search.steady_state_agentic import (
     AgentOutput,
@@ -43,6 +42,24 @@ def screen_by_imbalance(
     )
 
 
+def _cutoff_group(ranked, targets, oracle):
+    """All eligible candidates tied with the last selected target."""
+    if not targets:
+        return set()
+    cutoff = oracle[ranked[len(targets) - 1]]
+    return {candidate for candidate in ranked if oracle[candidate] == cutoff}
+
+
+def _hit_bounds(targets, tied, observed):
+    """Minimum and maximum hits over all choices at the tied cutoff."""
+    fixed_hits = len((targets - tied) & observed)
+    available_slots = len(targets & tied)
+    observed_ties = len(tied & observed)
+    minimum = max(0, available_slots - (len(tied) - observed_ties))
+    maximum = min(available_slots, observed_ties)
+    return fixed_hits + minimum, fixed_hits + maximum
+
+
 class ConnectivityReport:
     """Group the hidden ranking once per case, then score completed runs."""
 
@@ -51,6 +68,7 @@ class ConnectivityReport:
             raise ValueError("top_m must be positive")
         ranked = sorted(oracle, key=oracle.__getitem__, reverse=True)
         self.top = set(ranked[:top_m])
+        self.global_cutoff = _cutoff_group(ranked, self.top, oracle)
         # A balanced island can have zero net injection. Use topology alone.
         islands = {c for c in ranked if len(_components(case, c)) > 1}
         # A pair can split the network even though neither branch is a bridge.
@@ -63,18 +81,24 @@ class ConnectivityReport:
             "with_bridge": with_bridge,
             "pair_only": islands - with_bridge,
         }
-        self.targets = {
-            name: set(islice((c for c in ranked if c in members), top_m))
-            for name, members in self.groups.items()
-        }
+        self.targets = {}
+        self.cutoffs = {}
+        for name, members in self.groups.items():
+            group_ranking = [candidate for candidate in ranked if candidate in members]
+            targets = set(group_ranking[:top_m])
+            self.targets[name] = targets
+            self.cutoffs[name] = _cutoff_group(group_ranking, targets, oracle)
 
     def score(self, output: AgentOutput) -> dict[str, int | float | None]:
         validated = output.validated.keys()
+        reported_validated = set(output.reported) & validated
+        minimum, maximum = _hit_bounds(self.top, self.global_cutoff, reported_validated)
         row: dict[str, int | float | None] = {
             "global_top_count": len(self.top),
-            "global_top_reported_validated": len(
-                self.top & set(output.reported) & validated
-            ),
+            "global_top_reported_validated": len(self.top & reported_validated),
+            "global_top_cutoff_size": len(self.global_cutoff),
+            "global_top_reported_validated_min": minimum,
+            "global_top_reported_validated_max": maximum,
         }
         for name, members in self.groups.items():
             targets = self.targets[name]
@@ -85,4 +109,9 @@ class ConnectivityReport:
             row[f"{name}_top_count"] = len(targets)
             row[f"{name}_top_found"] = hits
             row[f"{name}_top_recall"] = hits / len(targets) if targets else None
+            tied = self.cutoffs[name]
+            minimum, maximum = _hit_bounds(targets, tied, validated)
+            row[f"{name}_top_cutoff_size"] = len(tied)
+            row[f"{name}_top_found_min"] = minimum
+            row[f"{name}_top_found_max"] = maximum
         return row

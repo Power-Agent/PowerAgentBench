@@ -247,6 +247,41 @@ class TestConnectivityReport(unittest.TestCase):
         with self.assertRaises(ValueError):
             ConnectivityReport(self.case, oracle, top_m=0)
 
+    def test_cutoff_bounds_match_all_permutations_with_fixed_hits(self):
+        from itertools import permutations
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        fixed = (0, 4)
+        tied = [(0, 1), (1, 2), (0, 2)]
+        output = AgentOutput("test", {fixed: 8., tied[0]: 3., tied[1]: 3.},
+                             [fixed, tied[0], tied[0], tied[2]])
+        # The final reported candidate lacks pre-action validation.
+        global_hits, connected_hits = set(), set()
+        for order in permutations(tied):
+            oracle = {fixed: 8., **dict.fromkeys(order, 3.)}
+            row = ConnectivityReport(self.case, oracle, top_m=2).score(output)
+            global_hits.add(row["global_top_reported_validated"])
+            connected_hits.add(row["connected_top_found"])
+            self.assertEqual(row["global_top_cutoff_size"], 3)
+            self.assertEqual(row["connected_top_cutoff_size"], 3)
+            self.assertEqual((row["global_top_reported_validated_min"],
+                              row["global_top_reported_validated_max"]), (1, 2))
+            self.assertEqual((row["connected_top_found_min"], row["connected_top_found_max"]), (1, 2))
+        self.assertEqual(global_hits, {1, 2})
+        self.assertEqual(connected_hits, {1, 2})
+
+    def test_bounds_for_empty_group_and_unique_cutoff(self):
+        from n2_contingency_search.contingency_coverage import ConnectivityReport
+
+        oracle = {(0, 1): 2., (1, 2): 1.}
+        output = AgentOutput("test", {(0, 1): 2.}, [(0, 1)])
+        row = ConnectivityReport(self.case, oracle, top_m=20).score(output)
+        self.assertEqual(row["global_top_cutoff_size"], 1)
+        self.assertEqual((row["global_top_reported_validated_min"],
+                          row["global_top_reported_validated_max"]), (1, 1))
+        self.assertEqual(row["islanding_top_cutoff_size"], 0)
+        self.assertEqual((row["islanding_top_found_min"], row["islanding_top_found_max"]), (0, 0))
+
     def test_probe_validates_only_its_shortlist(self):
         from n2_contingency_search.contingency_coverage import screen_by_imbalance
 
