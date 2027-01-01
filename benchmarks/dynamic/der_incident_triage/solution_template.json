@@ -1,0 +1,32 @@
+{
+  "task_id": "dynamic_der_incident_triage_sibaya",
+  "cases": [
+    {
+      "telemetry_path": "examples/noon_dropout.csv",
+      "rated_capacity_kw": 5.5,
+      "anomalies": [
+        {"timestamp": "2024-06-15T12:00:00Z", "detector_type": "binary_dropout", "severity": "critical"}
+      ]
+    },
+    {
+      "telemetry_path": "examples/multi_detector.csv",
+      "rated_capacity_kw": 5.5,
+      "anomalies": [
+        {"timestamp": "2024-06-15T08:00:00Z", "detector_type": "binary_dropout", "severity": "critical"},
+        {"timestamp": "2024-06-15T09:00:00Z", "detector_type": "binary_dropout", "severity": "critical"},
+        {"timestamp": "2024-06-15T10:00:00Z", "detector_type": "binary_dropout", "severity": "critical"},
+        {"timestamp": "2024-06-15T12:00:00Z", "detector_type": "binary_dropout", "severity": "critical"}
+      ]
+    },
+    {
+      "telemetry_path": "examples/thermal_divergence.csv",
+      "rated_capacity_kw": 5.5,
+      "anomalies": [
+        {"timestamp": "2024-06-15T12:00:00Z", "detector_type": "thermal_divergence", "severity": "warning"},
+        {"timestamp": "2024-06-15T13:00:00Z", "detector_type": "thermal_divergence", "severity": "warning"},
+        {"timestamp": "2024-06-15T14:00:00Z", "detector_type": "thermal_divergence", "severity": "warning"},
+        {"timestamp": "2024-06-15T15:00:00Z", "detector_type": "thermal_divergence", "severity": "warning"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "task_id": "dynamic_der_incident_triage_sibaya",
+  "cost_unit": "validation_runs",
+  "ranking_rule": "Cost breaks ties only: lower total validation_runs used wins, subject to higher triage_f1 first.",
+  "actions": [
+    {
+      "id": "triage_case",
+      "cost_per_step": 1.0,
+      "rationale": "Each triage_case consumes one validation run (one full detector evaluation of the case)."
+    },
+    {
+      "id": "request_weather_merge",
+      "cost_per_step": 0.0,
+      "rationale": "Pre-processing merge_asof is free; it does not run the detector."
+    },
+    {
+      "id": "convert_oem_feed",
+      "cost_per_step": 0.0,
+      "rationale": "Conversion is pre-processing; it does not run the detector."
+    }
+  ],
+  "budget": {
+    "max_validation_runs": 3,
+    "note": "Agent may submit at most 3 triage_case actions across the provided cases. Invalid or rejected submissions consume budget. Conversion and weather merges do not consume budget."
+  }
+}

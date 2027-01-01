@@ -1,0 +1,19 @@
+{
+  "task_id": "dynamic_der_incident_triage_sibaya",
+  "generated_by": "python3 evaluator.py --telemetry examples/<case>.csv --rated-capacity-kw 5.5 --json (offline evaluator, odse.detectors.PhysicalHeuristicDetector rules mirrored)",
+  "do_nothing": {
+    "triage_f1": 0.0,
+    "critical_recall": 0.0,
+    "false_positive_rate": 0.0,
+    "note": "Submitting no triage decisions yields zero true positives. FP rate is 0 only because there are also zero predictions; the score is defined as 0.0 for the empty submission."
+  },
+  "reference_methods": [
+    {
+      "name": "PhysicalHeuristicDetector (odse)",
+      "triage_f1": 1.0,
+      "critical_recall": 1.0,
+      "false_positive_rate": 0.0,
+      "note": "Using the full detector (via odse-mcp DetectAnomalies) reproduces the ground-truth events exactly: noon_dropout -> 1 critical binary_dropout; multi_detector -> 4 critical binary_dropout + 8 rolling_cusum warnings; thermal_divergence -> 4 warning thermal_divergence. Reported here for calibration; the held-out cases in evaluation follow the same generator."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "dynamic/der_incident_triage",
+  "task_id": "dynamic_der_incident_triage_sibaya",
+  "title": "DER Incident Triage (ODS-E telemetry)",
+  "category": "dynamic",
+  "summary": "Identify and correctly classify operational anomalies (binary dropout, thermal divergence, PR CUSUM) in OEM/Huawei DER telemetry via the odse-mcp DetectAnomalies tool, under a fixed validation budget and risk-sensitive scoring.",
+  "tags": ["der", "anomaly-detection", "incident-triage", "odse", "huawei"],
+  "cases": ["sibaya_noon_dropout", "sibaya_multi_detector", "sibaya_thermal_divergence"],
+  "simulator": {"name": "PhysicalHeuristicDetector (odse)", "open_source": true},
+  "licensed_software": [],
+  "interface": "mcp-server",
+  "scoring": {
+    "primary_metric": "triage_f1",
+    "direction": "maximize",
+    "secondary_metrics": ["critical_recall", "false_positive_rate"],
+    "ranking_rule": "Higher triage_f1 first, then higher critical_recall, then lower false_positive_rate.",
+    "evaluator": "python3 evaluator.py --telemetry <case>.csv --rated-capacity-kw 5.5 --json"
+  },
+  "environment": {
+    "python": ">=3.10",
+    "file": "pyproject.toml",
+    "install": "python -m pip install -e .[dev]"
+  },
+  "tests": {
+    "python": ["3.10", "3.11", "3.12"],
+    "install": "python -m pip install -e .[dev]",
+    "command": "python -m pytest -q"
+  },
+  "maintainers": ["samudzi"]
+}

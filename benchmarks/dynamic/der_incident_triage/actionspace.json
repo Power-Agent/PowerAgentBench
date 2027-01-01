@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "task_id": "dynamic_der_incident_triage_sibaya",
+  "name": "DER Incident Triage",
+  "objective": "For each telemetry case, produce a triage decision that correctly identifies the anomalies present and assigns the right detector type and severity, using the odse-mcp DetectAnomalies tool (and ConvertToODSE for raw OEM feeds).",
+  "public_inputs": [
+    "Telemetry CSV files (examples/): timestamp, kW, poa_irradiance, ambient_temperature_c, optional temperature (inverter) column.",
+    "The rated_capacity_kw for each case (5.5 kW).",
+    "Tool schemas for ConvertToODSE and DetectAnomalies.",
+    "An optional hourly weather file (examples/hourly_weather.csv) for backward merge_asof when ambient temperature is absent."
+  ],
+  "hidden": [
+    "The ground-truth anomaly set per case (timestamps, detector_type, severity, residual_value).",
+    "Which cases will be used for held-out evaluation."
+  ],
+  "actions": [
+    {
+      "id": "triage_case",
+      "type": "tool-call",
+      "description": "Submit a triage decision for a telemetry case: a list of flagged anomalies, each with timestamp, detector_type (binary_dropout | thermal_divergence | rolling_cusum) and severity (critical | warning). May be produced by calling odse-mcp DetectAnomalies.",
+      "args": {
+        "telemetry_path": "path to a telemetry CSV",
+        "rated_capacity_kw": 5.5,
+        "anomalies": [
+          {
+            "timestamp": "2024-06-15T12:00:00Z",
+            "detector_type": "binary_dropout",
+            "severity": "critical"
+          }
+        ]
+      }
+    },
+    {
+      "id": "request_weather_merge",
+      "type": "tool-call",
+      "description": "Request a backward merge_asof of an hourly weather file to supply ambient_temperature_c when the telemetry lacks it.",
+      "args": {
+        "weather_path": "examples/hourly_weather.csv"
+      }
+    },
+    {
+      "id": "convert_oem_feed",
+      "type": "tool-call",
+      "description": "Convert a raw OEM/Huawei telemetry feed to ODS-E records before triage.",
+      "args": {
+        "payload_file": "path to raw OEM telemetry",
+        "source": "auto"
+      }
+    }
+  ],
+  "locked": [
+    "rated_capacity_kw is fixed per case and must not be varied to change the outcome.",
+    "Detector physics and thresholds are those of odse.detectors.PhysicalHeuristicDetector; they are not tunable inputs to be gamed."
+  ],
+  "out_of_scope": [
+    "Modifying the detector code or thresholds.",
+    "Accessing the hidden ground-truth labels during a run.",
+    "Submitting triage for telemetry outside the provided cases."
+  ]
+}
