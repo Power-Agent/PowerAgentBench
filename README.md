@@ -23,6 +23,7 @@ Benchmarks are grouped into two categories and named after the task the agent pe
 | [`model_quality_review`](benchmarks/dynamic/model_quality_review/) | Repair a WECC solar PV dynamic model so it passes the DMView test suite, changing only four REECAU1 gains within five suite runs | Agent harness | PSS/E 36.2 + DMView 3.4 (**licensed**) | `n_pass` out of 8 tests (higher is better) |
 | [`fault_severity_prediction`](benchmarks/dynamic/fault_severity_prediction/) | Predict the severity of an unseen short-circuit fault on the IEEE 39-bus system from a memory of simulated faults, then check it against an RMS simulation | MCP server | DIgSILENT PowerFactory (**licensed**, only for new simulations) | Absolute error on the severity score (lower is better) |
 | [`bess_controller_tuning`](benchmarks/dynamic/bess_controller_tuning/) | **TuneBench.** Tune a BESS controller so its simulated response matches reference trajectories, within 15 simulations | MCP server | ANDES | RMSE against the target (lower is better) |
+| [`der_incident_triage`](benchmarks/dynamic/der_incident_triage/) | Identify and correctly classify DER telemetry anomalies (binary dropout, thermal divergence, PR CUSUM) via the `odse-mcp` `DetectAnomalies` tool, under a fixed validation budget | MCP server | `PhysicalHeuristicDetector` (`odse`) | `triage_f1` (higher is better) |
 
 The benchmarks differ in task, tools and scoring, so their scores are not comparable with each other. Compare agents within one benchmark, using that benchmark's `task_id`.
 

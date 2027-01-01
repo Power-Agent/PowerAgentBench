@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "poweragentbench-der-incident-triage"
+version = "0.1.0"
+description = "Identify and correctly classify operational anomalies in OEM/Huawei DER telemetry via the odse-mcp DetectAnomalies tool, under a fixed validation budget."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["evaluator*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
