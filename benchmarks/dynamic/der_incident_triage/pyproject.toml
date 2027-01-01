@@ -12,6 +12,9 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest"]
+# Opt-in real-parity tests (tests/test_odse_parity.py) need the authoritative detector.
+# The benchmark core (evaluator.py) remains stdlib-only and needs neither of these.
+parity = ["odse>=0.12.0", "pandas>=1.5"]
 
 [tool.setuptools.packages.find]
 include = ["evaluator*"]

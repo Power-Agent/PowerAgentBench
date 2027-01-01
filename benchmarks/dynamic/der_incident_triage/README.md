@@ -118,6 +118,18 @@ See `baseline_summary.json`:
   `odse.detectors.PhysicalHeuristicDetector` (same physics and thresholds) so tests run
   without `odse`. For the authoritative detector run, deploy the `odse-mcp` server and
   call `DetectAnomalies`; the held-out cases in a full evaluation use the same generator.
+- **Real-parity coverage (`tests/test_odse_parity.py`):** the offline evaluator is
+  validated against the *real* `odse.detectors.PhysicalHeuristicDetector` (validated with
+  `odse` version `0.12.0`) on the local, private Sibaya telemetry dataset. Run those
+  parity tests with:
+  `SIBAYA_DATA_PATH=<path-to>/sibaya_telemetry.csv pytest tests/test_odse_parity.py -v`
+  (they `pytest.importorskip("odse")` and skip when `SIBAYA_DATA_PATH` is unset, so
+  offline CI without `odse`/the dataset stays green). On single-asset windows the offline
+  evaluator exactly matches the authoritative detector (zero missed anomalies, zero
+  phantom alarms); on multi-asset frames the offline evaluator uses a single shared CUSUM
+  state and therefore emits additional `rolling_cusum` alarms — a known, pinned boundary
+  (`test_multi_asset_cusum_boundary_is_pinned`). For multi-asset production scoring,
+  prefer the authoritative `odse` detector or the `odse-mcp` `DetectAnomalies` tool.
 - The synthetic cases are deterministic and fixed-seed; they are designed to exercise
   each detector branch, not to represent a specific real incident.
 
